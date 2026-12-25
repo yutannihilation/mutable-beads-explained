@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>10. Beads as a delay · Beads, explained</title>
+<script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="10-delay-mode">
+<svg class="defs" aria-hidden="true"><defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="d-head"/></marker>
+</defs></svg>
+<main><article>
+
+<p class="eyebrow">Chapter 10 · Inside Beads</p>
+<h1>Beads as a delay</h1>
+<p class="lede">Turn SIZE all the way up and grains stop ending. A replay head that never leaves the tape is simply an echo. Beads uses this to become a tempo-synced delay, a beat slicer and a pitch shifter, with no mode switch on the panel.</p>
+
+<h2>The never-ending grain</h2>
+
+<p>When <span class="knob">SIZE</span> passes 99% of its travel, the module starts a slow hand-over. It waits a moment to be sure you mean it, fades the grains out over three quarters of a second, swaps the grain engine for a delay engine, and fades back in. Turning <span class="knob">SIZE</span> down again does the same in reverse.</p>
+
+<p>With the swap, most knobs take on a new meaning:</p>
+
+<div class="table-wrap"><table>
+<thead><tr><th>Control</th><th>In grain mode</th><th>In delay mode</th></tr></thead>
+<tbody>
+<tr><td><span class="knob">DENSITY</span></td><td>How often grains are seeded</td><td>The base delay time, or which subdivision of the tapped tempo to use</td></tr>
+<tr><td><span class="knob">SEED</span></td><td>Seeds grains</td><td>Tap tempo, or a clock input</td></tr>
+<tr><td><span class="knob">TIME</span></td><td>Where grains start</td><td>Which multiple of the base time to hear, from 1 to 16</td></tr>
+<tr><td><span class="knob">PITCH</span></td><td>Reading speed of each grain</td><td>A pitch shifter on the repeats</td></tr>
+<tr><td><span class="knob">SHAPE</span></td><td>The grain's envelope</td><td>A volume envelope on each repeat, in time with the tempo</td></tr>
+<tr><td>SIZE attenurandomizer</td><td>Randomises grain length</td><td>A tone control: left for darker repeats, right for thinner ones</td></tr>
+<tr><td><span class="knob">FREEZE</span></td><td>Stops recording</td><td>Stops recording and loops one slice of the buffer</td></tr>
+</tbody>
+</table></div>
+
+<figure class="fig">
+<svg viewBox="0 0 720 190" role="img" aria-labelledby="dm-title">
+<title id="dm-title">A tape with the write head at the right and evenly spaced tap positions behind it at one, two, three and more times the base delay time; one tap is active</title>
+<rect x="20" y="66" width="640" height="56" rx="6" class="d-soft"/>
+<path d="M26.0 94.0 L27.5 83.2 L29.0 80.5 L30.5 86.3 L32.0 95.8 L33.5 102.7 L35.0 103.3 L36.5 98.3 L38.0 91.5 L39.5 87.3 L41.0 87.7 L42.5 91.9 L44.0 96.6 L45.5 99.1 L47.0 98.1 L48.5 94.8 L50.0 91.6 L51.5 90.3 L53.0 91.4 L54.5 93.9 L56.0 96.1 L57.5 96.6 L59.0 95.6 L60.5 93.7 L62.0 92.3 L63.5 92.2 L65.0 93.1 L66.5 94.4 L68.0 95.3 L69.5 95.2 L71.0 94.5 L72.5 93.5 L74.0 93.0 L75.5 93.2 L77.0 93.8 L78.5 94.4 L80.0 94.7 L81.5 94.5 L83.0 94.0 L84.5 93.6 L86.0 93.5 L87.5 93.7 L89.0 94.0 L90.5 94.3 L92.0 94.4 L93.5 94.2 L95.0 93.9 L96.5 93.8 L98.0 93.8 L99.5 93.9 L101.0 94.1 L102.5 94.2 L104.0 94.2 L105.5 106.7 L107.0 108.7 L108.5 97.8 L110.0 85.4 L111.5 82.3 L113.0 89.8 L114.5 99.7 L116.0 103.2 L117.5 98.2 L119.0 90.5 L120.5 86.9 L122.0 90.1 L123.5 96.1 L125.0 99.3 L126.5 97.5 L128.0 93.0 L129.5 90.0 L131.0 90.9 L132.5 94.3 L134.0 96.9 L135.5 96.6 L137.0 94.1 L138.5 91.9 L140.0 91.9 L141.5 93.7 L143.0 95.5 L144.5 95.7 L146.0 94.5 L147.5 93.0 L149.0 92.6 L150.5 93.5 L152.0 94.7 L153.5 95.1 L155.0 94.5 L156.5 93.6 L158.0 93.2 L159.5 93.5 L161.0 94.2 L162.5 94.6 L164.0 94.4 L165.5 93.9 L167.0 93.5 L168.5 93.6 L170.0 94.0 L171.5 94.3 L173.0 94.3 L174.5 94.0 L176.0 93.8 L177.5 93.8 L179.0 94.0 L180.5 94.2 L182.0 94.2 L183.5 82.1 L185.0 79.2 L186.5 93.8 L188.0 106.3 L189.5 102.6 L191.0 89.6 L192.5 83.7 L194.0 90.6 L195.5 100.3 L197.0 101.3 L198.5 93.7 L200.0 87.7 L201.5 89.9 L203.0 96.5 L204.5 99.2 L206.0 95.5 L207.5 90.7 L209.0 90.5 L210.5 94.4 L212.0 97.2 L213.5 95.9 L215.0 92.6 L216.5 91.4 L218.0 93.4 L219.5 95.8 L221.0 95.7 L222.5 93.7 L224.0 92.3 L225.5 93.1 L227.0 94.8 L228.5 95.3 L230.0 94.2 L231.5 93.1 L233.0 93.2 L234.5 94.2 L236.0 94.8 L237.5 94.4 L239.0 93.6 L240.5 93.4 L242.0 93.9 L243.5 94.5 L245.0 94.4 L246.5 93.9 L248.0 93.6 L249.5 93.8 L251.0 94.2 L252.5 94.3 L254.0 94.0 L255.5 93.8 L257.0 93.8 L258.5 94.1 L260.0 94.2 L261.5 85.3 L263.0 79.6 L264.5 83.4 L266.0 92.9 L267.5 101.6 L269.0 104.4 L270.5 100.5 L272.0 93.4 L273.5 87.7 L275.0 86.7 L276.5 90.2 L278.0 95.4 L279.5 98.9 L281.0 99.0 L282.5 96.0 L284.0 92.3 L285.5 90.2 L287.0 90.7 L288.5 93.1 L290.0 95.6 L291.5 96.8 L293.0 96.1 L294.5 94.3 L296.0 92.6 L297.5 92.0 L299.0 92.7 L300.5 94.1 L302.0 95.2 L303.5 95.4 L305.0 94.8 L306.5 93.8 L308.0 93.1 L309.5 93.0 L311.0 93.6 L312.5 94.3 L314.0 94.7 L315.5 94.7 L317.0 94.2 L318.5 93.7 L320.0 93.5 L321.5 93.6 L323.0 93.9 L324.5 94.3 L326.0 94.4 L327.5 94.3 L329.0 94.0 L330.5 93.8 L332.0 93.7 L333.5 93.8 L335.0 94.0 L336.5 94.2 L338.0 94.2 L339.5 94.1 L341.0 76.2 L342.5 83.2 L344.0 98.3 L345.5 107.4 L347.0 103.5 L348.5 92.1 L350.0 84.1 L351.5 85.9 L353.0 94.3 L354.5 101.2 L356.0 100.8 L357.5 94.6 L359.0 88.9 L360.5 88.5 L362.0 92.8 L363.5 97.5 L365.0 98.4 L366.5 95.4 L368.0 91.6 L369.5 90.5 L371.0 92.5 L372.5 95.5 L374.0 96.7 L375.5 95.4 L377.0 93.1 L378.5 91.9 L380.0 92.7 L381.5 94.5 L383.0 95.6 L384.5 95.1 L386.0 93.8 L387.5 92.9 L389.0 93.0 L390.5 94.0 L392.0 94.8 L393.5 94.8 L395.0 94.1 L396.5 93.4 L398.0 93.4 L399.5 93.9 L401.0 94.4 L402.5 94.5 L404.0 94.2 L405.5 93.7 L407.0 93.6 L408.5 93.8 L410.0 94.2 L411.5 94.3 L413.0 94.2 L414.5 93.9 L416.0 93.8 L417.5 93.9 L419.0 81.0 L420.5 86.6 L422.0 99.8 L423.5 104.3 L425.0 96.2 L426.5 86.9 L428.0 87.2 L429.5 95.3 L431.0 100.6 L432.5 97.5 L434.0 90.8 L435.5 88.9 L437.0 93.2 L438.5 97.7 L440.0 97.3 L441.5 93.1 L443.0 90.6 L444.5 92.4 L446.0 95.7 L447.5 96.5 L449.0 94.3 L450.5 92.1 L452.0 92.4 L453.5 94.5 L455.0 95.7 L456.5 94.7 L458.0 93.1 L459.5 92.7 L461.0 93.9 L462.5 95.0 L464.0 94.8 L465.5 93.7 L467.0 93.1 L468.5 93.7 L470.0 94.5 L471.5 94.6 L473.0 94.0 L474.5 93.5 L476.0 93.6 L477.5 94.2 L479.0 94.4 L480.5 94.1 L482.0 93.7 L483.5 93.7 L485.0 94.0 L486.5 94.3 L488.0 94.2 L489.5 93.9 L491.0 93.8 L492.5 93.9 L494.0 94.1 L495.5 94.1 L497.0 75.9 L498.5 77.3 L500.0 88.5 L501.5 101.2 L503.0 107.6 L504.5 104.9 L506.0 96.1 L507.5 87.4 L509.0 84.1 L510.5 87.2 L512.0 93.8 L513.5 99.6 L515.0 101.1 L516.5 98.1 L518.0 93.2 L519.5 89.5 L521.0 89.1 L522.5 91.7 L524.0 95.2 L525.5 97.5 L527.0 97.3 L528.5 95.2 L530.0 92.7 L531.5 91.4 L533.0 91.8 L534.5 93.5 L536.0 95.2 L537.5 95.9 L539.0 95.4 L540.5 94.1 L542.0 92.9 L543.5 92.6 L545.0 93.2 L546.5 94.1 L548.0 94.9 L549.5 95.0 L551.0 94.5 L552.5 93.8 L554.0 93.3 L555.5 93.3 L557.0 93.8 L558.5 94.2 L560.0 94.5 L561.5 94.4 L563.0 94.1 L564.5 93.8 L566.0 93.6 L567.5 93.7 L569.0 94.0 L570.5 94.2 L572.0 94.3 L573.5 94.2 L575.0 94.0 L576.5 104.0 L578.0 95.5 L579.5 87.0 L581.0 85.9 L582.5 91.9 L584.0 98.7 L585.5 100.5 L587.0 96.4 L588.5 90.9 L590.0 89.0 L591.5 91.7 L593.0 95.9 L594.5 97.9 L596.0 96.2 L597.5 92.9 L599.0 91.1 L600.5 92.0 L602.0 94.6 L603.5 96.2 L605.0 95.7 L606.5 93.8 L608.0 92.4 L609.5 92.6 L611.0 94.0 L612.5 95.1 L614.0 95.2 L615.5 94.2 L617.0 93.2 L618.5 93.1 L620.0 93.7 L621.5 94.5 L623.0 94.8 L624.5 94.3 L626.0 93.6 L627.5 93.4 L629.0 93.7 L630.5 94.2 L632.0 94.5 L633.5 94.3 L635.0 93.9 L636.5 93.7 L638.0 93.8 L639.5 94.1 L641.0 94.3 L642.5 94.2 L644.0 94.0 L645.5 93.8 L647.0 93.8 L648.5 94.0 L650.0 94.1 L651.5 94.1 L653.0 94.0 L654.5 75.4" class="d-wave" style="stroke:var(--ink-2);stroke-width:1.2"/>
+<rect x="654" y="56" width="12" height="76" rx="2" class="d-head"/>
+<text x="660" y="162" class="d-small d-mid">write head</text>
+<g class="d-dash">
+<path d="M570 60 V128"/><path d="M480 60 V128"/><path d="M300 60 V128"/><path d="M210 60 V128"/><path d="M120 60 V128"/><path d="M30 60 V128"/>
+</g>
+<rect x="386" y="56" width="8" height="76" rx="2" class="d-f1"/>
+<text x="570" y="146" class="d-small d-mid">1×</text><text x="480" y="146" class="d-small d-mid">2×</text><text x="390" y="146" class="d-bold d-mid">3×</text><text x="300" y="146" class="d-small d-mid">4×</text><text x="210" y="146" class="d-small d-mid">5×</text><text x="120" y="146" class="d-small d-mid">6×</text><text x="30" y="146" class="d-small d-mid">7×</text>
+<path d="M572 32 H658" class="d-line" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+<text x="560" y="36" class="d-small d-end">base delay time: set by DENSITY, a clock, or taps on SEED</text>
+<text x="390" y="172" class="d-small d-mid">TIME chooses which multiple is heard</text>
+</svg>
+<figcaption><b>Delay mode on the tape.</b> The buffer is marked off in steps of the base delay time. One replay head sits on one of the marks and stays there.</figcaption>
+</figure>
+
+<h2>Changing the delay time without a pitch swoop</h2>
+
+<p>On a tape echo, changing the delay time means physically moving the replay head, and a moving head changes the pitch (chapter 2). That swooping sound is charming on a tape machine and a nuisance when you want to switch from a quarter-note echo to an eighth-note echo in the middle of a phrase.</p>
+
+<p>Beads never slides. When the delay time has to change, a second replay head is placed at the new position (a fixed replay head on a delay line is called a <dfn>tap</dfn>), and the module cross-fades from the old head to the new one. Nothing moves, so nothing changes pitch.</p>
+
+<figure class="fig">
+<div data-fig="taps"></div>
+<figcaption><b>The TIME knob in delay mode.</b> Each hump is one tap, at a whole multiple of the base time. For most of the knob's travel exactly one tap is on. In the narrow zones between, one fades out as the next fades in.</figcaption>
+</figure>
+
+<p>The same idea is applied at three levels at once, which is why the delay engine has eight replay heads when you only ever hear "one" delay:</p>
+
+<ul>
+<li>two, to cross-fade between neighbouring multiples as <span class="knob">TIME</span> turns;</li>
+<li>times two, to cross-fade between neighbouring subdivisions as <span class="knob">DENSITY</span> turns;</li>
+<li>times two, to cross-fade from the old tempo to the new one when the clock changes.</li>
+</ul>
+
+<div class="callout beads">
+<span class="label">In Beads</span>
+<p>The heads are positioned by <a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/delay_controller.cc"><code>delay_controller.cc</code></a> and played by <a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/multitap_delay.h"><code>multitap_delay.h</code></a>. Tempo is tracked by <a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/delay_clock.cc"><code>delay_clock.cc</code></a>, which is careful about wobbly clocks: differences of less than a millisecond between ticks are averaged away, and only a clear change of tempo triggers a cross-fade to a new delay time.</p>
+</div>
+
+<h3>Where the base time comes from</h3>
+
+<p>With nothing patched into <span class="knob">SEED</span> and the button latched, <span class="knob">DENSITY</span> sets the base time directly. At 12 o'clock it is the whole length of the buffer. Turning either way shortens it, exponentially, down to a few milliseconds, where the delay becomes the comb filter of chapter 2. On the clockwise side a second, slightly shorter echo is mixed in to make the rhythm uneven.</p>
+
+<p>With a clock patched in, or after tapping the <span class="knob">SEED</span> button in rhythm, the base time is the gap between ticks, and <span class="knob">DENSITY</span> picks a fraction of it. To the left of centre only halvings are offered: 1, 1/2, 1/4, 1/8, 1/16. To the right there is a wider menu including thirds and sixths.</p>
+
+<h2>Pitch shifting with two heads</h2>
+
+<p>In delay mode, <span class="knob">PITCH</span> transposes the repeats while they keep arriving on time. That sounds impossible after chapter 2: a head that reads faster creeps towards the write head, so the delay time shrinks. And it does. The trick is to let the head creep only a short way, then jump it back and start again.</p>
+
+<p>A jump on its own would click. So there are two heads doing the same thing, half a cycle apart, and their volumes rise and fall in opposite directions. Each head is at zero volume at the instant it jumps. This design is older than digital audio: it is how pitch shifters were built with rotating tape heads, and the name has stuck.</p>
+
+<figure class="fig">
+<div data-fig="rotary"></div>
+<figcaption><b>Two heads taking turns.</b> Top: each head creeps along the tape, then jumps back. Bottom: each head's volume. Hover across a jump in the top panel and read off that head's volume in the bottom one.</figcaption>
+</figure>
+
+<pre class="code" data-src="rust/src/pitch_shifter.rs" data-item="pub fn process("><code>/// Read from `line` about `delay` samples back, shifted by `ratio`
+/// (2.0 = an octave up, 0.5 = an octave down).
+pub fn process(&amp;mut self, line: &amp;DelayLine, delay: f64, ratio: f64) -&gt; f32 {
+    // Each sample, the heads drift by the difference in speed.
+    self.sweep = (self.sweep + ratio - 1.0).rem_euclid(self.window);
+
+    let half = self.window / 2.0;
+    let base = (delay + half).max(self.window + 3.0);
+    let head_1 = line.read(base - self.sweep);
+    let head_2 = line.read(base - (self.sweep + half) % self.window);
+
+    // A triangle: 0 when head 1 jumps, 1 when it is mid-sweep.
+    let t = (self.sweep / self.window) as f32;
+    let head_1_gain = if t &lt; 0.5 { 2.0 * t } else { 2.0 - 2.0 * t };
+    head_2 + (head_1 - head_2) * head_1_gain
+}</code></pre>
+
+<p>Because the shifted sound is fed back into the delay, each repeat is shifted once more than the one before. An octave up gives the rising, shimmering trail in this example:</p>
+
+<div class="audio"><b>Pitch-shifted delay</b><span>A 350 ms delay with 60% feedback and the pitch shifter set one octave up.</span><audio controls preload="metadata" src="audio/delay-pitch-shift.wav"></audio></div>
+
+<p>The method has a cost. The two heads read slightly different moments of the sound, and while both are audible they blur each other a little. On sustained notes you can hear a faint flutter at the rate the heads cycle. It is the characteristic sound of this kind of pitch shifter.</p>
+
+<div class="callout beads">
+<span class="label">In Beads</span>
+<p>The shifter is <a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/tap.h"><code>tap.h</code></a>, with a sweep of 2048 samples. With <span class="knob">PITCH</span> at 12 o'clock there is nothing to shift, and the two-head arrangement would only add blur and extra delay, so the firmware cross-fades to a plain single head whenever the shift is within about 1% of zero.</p>
+</div>
+
+<h2>Freeze in delay mode: slicing</h2>
+
+<p>With <span class="knob">FREEZE</span> engaged there is nothing new to echo. Instead Beads cuts the frozen buffer into slices one base-time long and loops one of them. <span class="knob">TIME</span> picks which slice. With a clock patched in, the slices line up with the beat, so you can freeze a bar of drums and jump around inside it in time.</p>
+
+<h2>What to remember</h2>
+
+<ul>
+<li>A grain that never ends is a delay tap. SIZE fully clockwise swaps the grain engine for a delay engine, with a fade.</li>
+<li>Delay times change by cross-fading between fixed taps, never by sliding, so there are no pitch swoops.</li>
+<li>The pitch shifter uses two heads that creep and jump in turn, each silent when it jumps.</li>
+</ul>
+
+</article></main>
+<script src="assets/site.js"></script>
+<script src="assets/figures.js"></script>
+</body>
+</html>

@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>9. Feedback and character · Beads, explained</title>
+<script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="09-feedback-and-character">
+<svg class="defs" aria-hidden="true"><defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="d-head"/></marker>
+</defs></svg>
+<main><article>
+
+<p class="eyebrow">Chapter 9 · Inside Beads</p>
+<h1>Feedback and character</h1>
+<p class="lede">The grains are only the middle of the machine. What happens before them and after them, and above all what happens when their output is recorded again, is where each quality setting gets its personality.</p>
+
+<h2>The whole signal path</h2>
+
+<figure class="fig">
+<svg viewBox="0 0 720 330" role="img" aria-labelledby="path-title">
+<title id="path-title">The full signal path: input plus feedback goes through a limiter and a soft clipper into the buffer and the grains; the grains' output returns through a low-pass and high-pass filter as feedback, and also goes to the dry/wet mix, tape wobble, limiter, reverb and final limiter</title>
+<text x="14" y="65" class="d-bold">IN</text>
+<path d="M38 60 H68" class="d-line" marker-end="url(#arrow)"/>
+<circle cx="84" cy="60" r="14" class="d-box"/><text x="84" y="65" class="d-bold d-mid">+</text>
+<path d="M98 60 H118" class="d-line" marker-end="url(#arrow)"/>
+<rect x="120" y="40" width="84" height="40" rx="7" class="d-tint4"/><text x="162" y="65" class="d-text d-mid">limiter</text>
+<path d="M204 60 H224" class="d-line" marker-end="url(#arrow)"/>
+<rect x="226" y="40" width="96" height="40" rx="7" class="d-tint2"/><text x="274" y="65" class="d-text d-mid">soft clip *</text>
+<path d="M322 60 H342" class="d-line" marker-end="url(#arrow)"/>
+<rect x="344" y="40" width="120" height="40" rx="7" class="d-tint1"/><text x="404" y="65" class="d-text d-mid">record in buffer</text>
+<path d="M464 60 H484" class="d-line" marker-end="url(#arrow)"/>
+<rect x="486" y="40" width="96" height="40" rx="7" class="d-tint3"/><text x="534" y="65" class="d-text d-mid">32 grains</text>
+<path d="M582 60 H690 V312 H157 V296" class="d-line" marker-end="url(#arrow)"/>
+<text x="636" y="52" class="d-small d-mid">wet</text>
+
+<path d="M690 150 H584" class="d-line d-s3" marker-end="url(#arrow)"/>
+<circle cx="690" cy="150" r="3.5" class="d-head"/>
+<rect x="476" y="130" width="106" height="40" rx="7" class="d-tint3"/><text x="529" y="155" class="d-text d-mid">remove offset</text>
+<path d="M476 150 H444" class="d-line d-s3" marker-end="url(#arrow)"/>
+<rect x="336" y="130" width="106" height="40" rx="7" class="d-tint3"/><text x="389" y="155" class="d-text d-mid">dull a little</text>
+<path d="M336 150 H304" class="d-line d-s3" marker-end="url(#arrow)"/>
+<rect x="196" y="130" width="106" height="40" rx="7" class="d-tint3"/><text x="249" y="155" class="d-text d-mid">× feedback</text>
+<path d="M196 150 H84 V76" class="d-line d-s3" marker-end="url(#arrow)"/>
+<text x="140" y="142" class="d-small d-mid">feedback loop</text>
+
+<path d="M52 60 V274 H118" class="d-line d-s1" marker-end="url(#arrow)"/>
+<text x="60" y="230" class="d-small">dry</text>
+<rect x="120" y="254" width="74" height="40" rx="7" class="d-box"/><text x="157" y="279" class="d-text d-mid">mix</text>
+<path d="M194 274 H214" class="d-line" marker-end="url(#arrow)"/>
+<rect x="216" y="254" width="96" height="40" rx="7" class="d-tint2"/><text x="264" y="279" class="d-text d-mid">wobble **</text>
+<path d="M312 274 H332" class="d-line" marker-end="url(#arrow)"/>
+<rect x="334" y="254" width="74" height="40" rx="7" class="d-tint4"/><text x="371" y="279" class="d-text d-mid">limiter</text>
+<path d="M408 274 H428" class="d-line" marker-end="url(#arrow)"/>
+<rect x="430" y="254" width="74" height="40" rx="7" class="d-tint5"/><text x="467" y="279" class="d-text d-mid">reverb</text>
+<path d="M504 274 H524" class="d-line" marker-end="url(#arrow)"/>
+<rect x="526" y="254" width="74" height="40" rx="7" class="d-tint4"/><text x="563" y="279" class="d-text d-mid">limiter</text>
+<path d="M600 274 H624" class="d-line" marker-end="url(#arrow)"/>
+<text x="630" y="279" class="d-bold">OUT</text>
+<text x="226" y="100" class="d-small">* not on Bright digital</text>
+<text x="216" y="244" class="d-small">** Scorched cassette only</text>
+</svg>
+<figcaption><b>Everything, in order.</b> Top row: into the buffer. Middle row, right to left: the feedback loop. Bottom row: out to the world.</figcaption>
+</figure>
+
+<p>The Rust model's main function follows this picture step by step:</p>
+
+<pre class="code" data-src="rust/src/beads.rs" data-item="pub fn process("><code>/// Process one sample of input into one stereo sample of output.
+pub fn process(&amp;mut self, input: f32, knobs: &amp;Knobs) -&gt; (f32, f32) {
+    // 1. Mix the previous output back into the input, and keep the sum
+    //    under control. How that is done is what gives each quality
+    //    setting its character.
+    let to_record = self.mix_in_feedback(input, knobs.feedback);
+
+    // 2. Record.
+    self.buffer
+        .write_or_freeze(self.quality.store(to_record), knobs.freeze);
+
+    // 3. Maybe start a new grain, then let every grain play.
+    if let Some(seed) = self.seeder.tick(knobs.density, &amp;mut self.rng) {
+        self.cloud
+            .seed(&amp;self.buffer, &amp;knobs.grain, seed, &amp;mut self.rng);
+    }
+    let (wet_left, wet_right) = self.cloud.render(&amp;self.buffer);
+
+    // 4. Remember the grains' output for next time round the loop:
+    //    without its constant offset, and with some treble removed.
+    let centred = self
+        .feedback_dc_blocker
+        .process(0.5 * (wet_left + wet_right));
+    self.feedback_sample = self
+        .feedback_low_pass
+        .process(centred, self.quality.feedback_brightness());
+
+    // 5. Blend the untouched input with the grains.
+    let x = knobs.dry_wet;
+    let dry_gain = (1.0 - x) * (1.0 + x) * 0.75;
+    let wet_gain = x * (2.0 - x) * 1.5;
+    let dry = self.quality.colour_dry(input) * dry_gain;
+    let mut left = dry + wet_left * wet_gain;
+    let mut right = dry + wet_right * wet_gain;
+
+    // 6. Tape wobble, on the cassette setting only.
+    if self.quality == Quality::ScorchedCassette {
+        (left, right) = self.wow_and_flutter.process(left, right);
+    }
+
+    // 7. Reverb, with a limiter on each side of it.
+    let gain = self.pre_reverb_limiter.gain(left.abs().max(right.abs()));
+    (left, right) = self.reverb.process(left * gain, right * gain, knobs.reverb);
+    let gain = self.output_limiter.gain(left.abs().max(right.abs()));
+    (left * gain, right * gain)
+}</code></pre>
+
+<h2>Feedback: recording your own output</h2>
+
+<p>With <span class="knob">FEEDBACK</span> up, the grains' output is added to the input and recorded again. Later grains then play back earlier grains, which were themselves made of earlier grains. A single note can become a tail that goes on for a long time. If the grains are pitched up, every generation is pitched up once more, and the sound climbs in a staircase.</p>
+
+<p>Two small filters sit in the loop. A high-pass at 40 Hz removes any constant offset before it can accumulate. A low-pass takes away a little treble on every trip, so repeats get gradually duller, the way they do on tape.</p>
+
+<h3>Why the loop does not explode</h3>
+
+<p>Anything in a loop that comes back louder than it left will grow without limit. In Beads the feedback knob can deliberately ask for that: at full feedback, the signal returning to the input is multiplied by up to 3. What stops it is the limiter from chapter 3, placed right where input and feedback meet. However hard the loop pushes, the limiter turns the sum down so that it stays just under full scale. The sound sustains instead of blowing up.</p>
+
+<pre class="code" data-src="rust/src/beads.rs" data-item="fn mix_in_feedback("><code>fn mix_in_feedback(&amp;mut self, input: f32, feedback: f32) -&gt; f32 {
+    const MAX_FEEDBACK_GAIN: f32 = 3.0;
+    match self.quality.feedback_drive() {
+        // Bright digital: add the feedback, then let a limiter turn the
+        // volume down if the sum grows too large. Clean.
+        None =&gt; {
+            let sum = input + self.feedback_sample * feedback * feedback * MAX_FEEDBACK_GAIN;
+            sum * self.input_limiter.gain(sum)
+        }
+        // The other settings: also push the sum through a soft clipper,
+        // the harder the more feedback there is. Warm, then grungy.
+        Some(drive) =&gt; {
+            let sum = input + self.feedback_sample * feedback * (MAX_FEEDBACK_GAIN / drive);
+            let limited = sum * self.input_limiter.gain(sum);
+            let saturated = soft_clip(limited * drive);
+            input + feedback * (saturated - input)
+        }
+    }
+}</code></pre>
+
+<p>The second branch is where three of the four settings diverge from Bright digital. After the limiter, the signal is driven through the soft clipper. Then, in the last line, the result is blended with the clean input according to the feedback amount, so that with feedback at zero the input is recorded untouched, and saturation only creeps in as feedback rises.</p>
+
+<h2>What each quality setting changes</h2>
+
+<div class="table-wrap"><table>
+<thead><tr><th></th><th>Bright digital</th><th>Cold digital</th><th>Sunny tape</th><th>Scorched cassette</th></tr></thead>
+<tbody>
+<tr><th>Treble kept per trip round the loop</th><td>Nearly all (0.999)</td><td>Less (0.9)</td><td>Less (0.9)</td><td>Least (0.75)</td></tr>
+<tr><th>Soft clipping in the loop</th><td>None</td><td>Mild (drive 1.3)</td><td>Mild (drive 1.3)</td><td>Strong (drive 1.75)</td></tr>
+<tr><th>Dry signal</th><td>Clean</td><td>Rounded to steps of 1/4096</td><td>Clean, at 48 kHz</td><td>Through mu-law, like the recording</td></tr>
+<tr><th>Pitch wobble</th><td>No</td><td>No</td><td>No</td><td>Yes</td></tr>
+<tr><th>Reverb</th><td>Brighter</td><td>Darker, longer</td><td>Darker, longer</td><td>Darker, longer</td></tr>
+</tbody>
+</table></div>
+
+<pre class="code" data-src="rust/src/quality.rs" data-item="pub fn feedback_brightness("><code>/// How much treble survives each trip round the feedback loop
+/// (1.0 would keep all of it).
+pub fn feedback_brightness(self) -&gt; f32 {
+    match self.bits() {
+        8 =&gt; 0.75,
+        12 =&gt; 0.9,
+        _ =&gt; 0.999,
+    }
+}</code></pre>
+
+<pre class="code" data-src="rust/src/quality.rs" data-item="pub fn feedback_drive("><code>/// How hard the feedback loop is driven into soft clipping. `None`
+/// means the loop stays clean and relies on the limiter alone.
+pub fn feedback_drive(self) -&gt; Option&lt;f32&gt; {
+    match self.bits() {
+        8 =&gt; Some(1.75),
+        12 =&gt; Some(1.3),
+        _ =&gt; None,
+    }
+}</code></pre>
+
+<p>Notice the row about the dry signal. On Cold digital and Scorched cassette, Beads deliberately degrades the <em>untouched</em> input in the same way as the recording. The likely reason is that a pristine dry signal next to a gritty wet one would sound like two unrelated things, and the dry/wet knob would cross-fade between them awkwardly.</p>
+
+<div class="audio-grid">
+<div class="audio"><b>Feedback, Bright digital</b><span>FEEDBACK at 78%, grains taken from 0.4 s back. The last note is plucked at 0.9 s and has rung out by 2.5 s; the rest is the loop.</span><audio controls preload="metadata" src="audio/feedback-bright-digital.wav"></audio></div>
+<div class="audio"><b>Feedback, Scorched cassette</b><span>Identical settings. The repeats are duller, slightly crushed, and drift in pitch.</span><audio controls preload="metadata" src="audio/feedback-scorched-cassette.wav"></audio></div>
+<div class="audio"><b>Feedback with pitch</b><span>Bright digital, PITCH +7 semitones, FEEDBACK at 95%. Each generation of grains is a fifth higher than the last.</span><audio controls preload="metadata" src="audio/feedback-pitch.wav"></audio></div>
+</div>
+
+<div class="callout beads">
+<span class="label">In Beads</span>
+<p>The loop is in <code>ProcessInternal</code> in <a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/granular_processor.h"><code>granular_processor.h</code></a>. The two tables at the top of that function, <code>lp_coefficients</code> and <code>soft_limit_gains</code>, are indexed by bit depth, which is why Cold digital and Sunny tape share a row. The treatment of the dry signal and the reverb settings are in <a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/processor.cc"><code>processor.cc</code></a>.</p>
+</div>
+
+<h2>Wow and flutter</h2>
+
+<p>A worn cassette deck does not pull the tape at a perfectly even speed. Slow drifts in speed are called <dfn>wow</dfn>, faster ones <dfn>flutter</dfn>, and both are heard as the pitch wavering.</p>
+
+<p>Beads imitates this with an idea from chapter 2: a read head that moves relative to the write head changes the pitch. The output is passed through a very short delay line, a few milliseconds at most, and the delay time is made to drift slowly up and down. While the delay is shrinking the pitch is slightly sharp; while it is growing, slightly flat.</p>
+
+<pre class="code" data-src="rust/src/quality.rs" data-item="pub fn process("><code>pub fn process(&amp;mut self, left: f32, right: f32) -&gt; (f32, f32) {
+    // Wow is slow and deep, flutter is faster and shallow.
+    self.wow_phase = (self.wow_phase + 0.23 / self.sample_rate).fract();
+    self.flutter_phase = (self.flutter_phase + 1.99 / self.sample_rate).fract();
+    let wow = 0.5 + 0.5 * (TAU * self.wow_phase).sin();
+    let flutter = 0.5 + 0.5 * (TAU * self.flutter_phase).sin();
+    let delay = (2.0 + 105.0 * wow + 17.0 * flutter) as f64;
+
+    let mut out = [0.0; 2];
+    for (channel, input) in [left, right].into_iter().enumerate() {
+        self.lines[channel].write(input);
+        let wobbly = self.lines[channel].read_linear(delay);
+        // A little treble loss, as on real tape.
+        out[channel] = self.filters[channel].process(wobbly, 0.95);
+    }
+    (out[0], out[1])
+}</code></pre>
+
+<div class="callout beads">
+<span class="label">In Beads</span>
+<p><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/fx/wow_and_flutter.h"><code>wow_and_flutter.h</code></a> uses the same two rates as the Rust model, 0.23 and 1.99 cycles per second. It adds a third, even slower oscillator that changes its own speed at random and makes the wow irregular, so the wobble never settles into a pattern.</p>
+</div>
+
+<h2>Dry/wet: a cross-fade with a bulge</h2>
+
+<p>The <span class="knob">DRY/WET</span> knob blends the input with the grains. The obvious way is a straight cross-fade: at half-way, half of each. The trouble is that two different sounds at half volume each add up to something that seems quieter than either alone, so the mix sags in the middle. Beads uses two curves that each stay high for longer.</p>
+
+<figure class="fig">
+<div data-fig="drywet"></div>
+<figcaption><b>The dry/wet law.</b> The wet side is also given twice the gain of the dry side, presumably because overlapping, enveloped grains are quieter than the sound they were cut from.</figcaption>
+</figure>
+
+<h2>The reverb</h2>
+
+<p>The last stage is a reverb. A room's reverberation is thousands of echoes arriving so close together that they merge into a wash. Simulating thousands of separate echoes would be far too expensive, so digital reverbs get the same effect with a handful of delay lines wired in loops.</p>
+
+<p>The key part is the <dfn>all-pass</dfn> stage: a short delay line with feedback, arranged so that a single click going in comes out as a string of closely spaced, fading clicks, without making any pitch louder than another. Send that through a second all-pass of a different length and every one of those clicks is smeared again. After four stages, a click has become a dense burst.</p>
+
+<pre class="code" data-src="rust/src/reverb.rs" data-item="fn all_pass("><code>/// An all-pass stage: every frequency passes at the same volume, but a
+/// single click comes out as a string of fading echoes. Chaining several
+/// of these, with different lengths, smears a sound into a wash.
+fn all_pass(&amp;mut self, input: f32, amount: f32) -&gt; f32 {
+    let delayed = self.oldest();
+    let into_delay = input + amount * delayed;
+    self.push(into_delay);
+    delayed - amount * into_delay
+}</code></pre>
+
+<figure class="fig">
+<svg viewBox="0 0 720 262" role="img" aria-labelledby="rv-title">
+<title id="rv-title">Reverb structure: the input is smeared by four all-pass stages, then enters two loops, each made of damping, two all-pass stages and a long delay, with each loop feeding the other</title>
+<text x="14" y="45" class="d-bold">IN</text>
+<path d="M38 40 H66" class="d-line" marker-end="url(#arrow)"/>
+<rect x="68" y="22" width="70" height="36" rx="7" class="d-tint5"/><text x="103" y="45" class="d-text d-mid">all-pass</text>
+<path d="M138 40 H152" class="d-line" marker-end="url(#arrow)"/>
+<rect x="154" y="22" width="70" height="36" rx="7" class="d-tint5"/><text x="189" y="45" class="d-text d-mid">all-pass</text>
+<path d="M224 40 H238" class="d-line" marker-end="url(#arrow)"/>
+<rect x="240" y="22" width="70" height="36" rx="7" class="d-tint5"/><text x="275" y="45" class="d-text d-mid">all-pass</text>
+<path d="M310 40 H324" class="d-line" marker-end="url(#arrow)"/>
+<rect x="326" y="22" width="70" height="36" rx="7" class="d-tint5"/><text x="361" y="45" class="d-text d-mid">all-pass</text>
+<text x="412" y="45" class="d-small">1. smear the input</text>
+<path d="M361 58 V76 H100 V180" class="d-line"/>
+<circle cx="100" cy="112" r="3.5" class="d-head"/>
+<path d="M100 112 H116" class="d-line" marker-end="url(#arrow)"/>
+<path d="M100 180 H116" class="d-line" marker-end="url(#arrow)"/>
+<g>
+<circle cx="132" cy="112" r="13" class="d-box"/><text x="132" y="117" class="d-bold d-mid">+</text>
+<path d="M145 112 H160" class="d-line" marker-end="url(#arrow)"/>
+<rect x="162" y="94" width="76" height="36" rx="7" class="d-tint4"/><text x="200" y="117" class="d-text d-mid">damping</text>
+<path d="M238 112 H252" class="d-line" marker-end="url(#arrow)"/>
+<rect x="254" y="94" width="70" height="36" rx="7" class="d-tint5"/><text x="289" y="117" class="d-text d-mid">all-pass</text>
+<path d="M324 112 H338" class="d-line" marker-end="url(#arrow)"/>
+<rect x="340" y="94" width="70" height="36" rx="7" class="d-tint5"/><text x="375" y="117" class="d-text d-mid">all-pass</text>
+<path d="M410 112 H424" class="d-line" marker-end="url(#arrow)"/>
+<rect x="426" y="94" width="96" height="36" rx="7" class="d-tint1"/><text x="474" y="117" class="d-text d-mid">long delay</text>
+<circle cx="417" cy="112" r="3.5" class="d-head"/>
+<path d="M417 112 V84 H600" class="d-line" marker-end="url(#arrow)"/>
+<text x="608" y="89" class="d-bold">LEFT</text>
+</g>
+<g>
+<circle cx="132" cy="180" r="13" class="d-box"/><text x="132" y="185" class="d-bold d-mid">+</text>
+<path d="M145 180 H160" class="d-line" marker-end="url(#arrow)"/>
+<rect x="162" y="162" width="76" height="36" rx="7" class="d-tint4"/><text x="200" y="185" class="d-text d-mid">damping</text>
+<path d="M238 180 H252" class="d-line" marker-end="url(#arrow)"/>
+<rect x="254" y="162" width="70" height="36" rx="7" class="d-tint5"/><text x="289" y="185" class="d-text d-mid">all-pass</text>
+<path d="M324 180 H338" class="d-line" marker-end="url(#arrow)"/>
+<rect x="340" y="162" width="70" height="36" rx="7" class="d-tint5"/><text x="375" y="185" class="d-text d-mid">all-pass</text>
+<path d="M410 180 H424" class="d-line" marker-end="url(#arrow)"/>
+<rect x="426" y="162" width="96" height="36" rx="7" class="d-tint1"/><text x="474" y="185" class="d-text d-mid">long delay</text>
+<circle cx="417" cy="180" r="3.5" class="d-head"/>
+<path d="M417 180 V208 H600" class="d-line" marker-end="url(#arrow)"/>
+<text x="608" y="213" class="d-bold">RIGHT</text>
+</g>
+<path d="M522 112 H552 V146 H132 V165" class="d-line d-s2" marker-end="url(#arrow)"/>
+<path d="M522 180 H570 V234 H66 V132 H132 V127" class="d-line d-s3" marker-end="url(#arrow)"/>
+<text x="560" y="140" class="d-small">× decay</text>
+<text x="578" y="228" class="d-small">× decay</text>
+<text x="300" y="254" class="d-small d-mid">2. two loops feed each other: each trip is quieter (decay) and duller (damping)</text>
+</svg>
+<figcaption><b>The reverb's structure.</b> The orange and green lines are what make it a reverb and not a pair of echoes: the end of each loop is fed into the start of the other, so sound keeps circulating between them.</figcaption>
+</figure>
+
+<pre class="code" data-src="rust/src/reverb.rs" data-item="pub fn process("><code>/// `amount` is the reverb knob, 0 to 1. One knob sets both how much
+/// signal is sent into the reverb and how long the tail lasts.
+pub fn process(&amp;mut self, left: f32, right: f32, amount: f32) -&gt; (f32, f32) {
+    const SMEAR: f32 = 0.625;
+    const DAMPING: f32 = 0.6;
+    let mix = amount * amount * 0.9;
+    let decay = 0.3 + 0.6 * amount * amount * amount;
+
+    let input_gain = 0.2 * (1.0 - 0.333 * decay);
+    let send = {
+        let s = mix * (2.0 - mix);
+        s * (2.0 - s) * input_gain
+    };
+    let wet_gain = 0.4 / input_gain;
+    let dry_gain = (1.0 - mix) * (1.0 + mix);
+
+    // 1. Smear the input through four all-pass stages.
+    let mut smeared = (left + right) * send;
+    for diffuser in &amp;mut self.diffusers {
+        smeared = diffuser.all_pass(smeared, SMEAR);
+    }
+
+    // 2. Two loops feed each other. Each trip round a loop makes the
+    //    sound quieter (decay) and duller (damping), like a real room.
+    let [ap1, ap2, long_delay_a] = &amp;mut self.loop_a;
+    let [ap3, ap4, long_delay_b] = &amp;mut self.loop_b;
+
+    let mut a = smeared + long_delay_b.oldest() * decay;
+    a = self.damping_a.process(a, DAMPING);
+    a = ap1.all_pass(a, -SMEAR);
+    a = ap2.all_pass(a, SMEAR);
+
+    let mut b = smeared + long_delay_a.oldest() * decay;
+    b = self.damping_b.process(b, DAMPING);
+    b = ap3.all_pass(b, SMEAR);
+    b = ap4.all_pass(b, -SMEAR);
+
+    long_delay_a.push(a);
+    long_delay_b.push(b);
+
+    (
+        left * dry_gain + a * wet_gain,
+        right * dry_gain + b * wet_gain,
+    )
+}</code></pre>
+
+<p>One knob drives two things at once. Turning <span class="knob">REVERB</span> up both sends more signal into the reverb and makes the tail longer, with the tail growing faster towards the end of the knob's travel. That is why low settings add a short, discreet ambience and high settings a long wash.</p>
+
+<div class="audio"><b>Reverb</b><span>Two plucked grains a second with REVERB at 75%.</span><audio controls preload="metadata" src="audio/reverb.wav"></audio></div>
+
+<div class="callout beads">
+<span class="label">In Beads</span>
+<p><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/fx/reverb.h"><code>reverb.h</code></a> names its structure in a comment: the Griesinger topology described in Jon Dattorro's 1997 paper (see <a href="14-references.html">further reading</a>). The delay times in the Rust model are the firmware's. The firmware additionally sways three of them very slowly, which blurs the tail further and removes any metallic ring; the Rust model leaves that out. Because the lengths are fixed in samples, the same reverb lasts twice as long in seconds when the module runs at 24 kHz.</p>
+</div>
+
+<h2>What to remember</h2>
+
+<ul>
+<li>Feedback records the grains' output again. A limiter at the junction lets the loop sustain without running away.</li>
+<li>Each quality setting has its own treble loss and saturation in the loop, and the dry signal is degraded to match.</li>
+<li>Cassette wobble is a tiny delay whose length drifts.</li>
+<li>The reverb is four smearing stages followed by two loops that feed each other.</li>
+</ul>
+
+</article></main>
+<script src="assets/site.js"></script>
+<script src="assets/figures.js"></script>
+</body>
+</html>

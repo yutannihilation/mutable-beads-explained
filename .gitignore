@@ -1,0 +1,6 @@
+# Rust build output
+rust/target/
+
+# Sound examples are rendered by `cargo run --release` in rust/.
+# Remove this line if you want to commit them (for example to publish docs/).
+docs/audio/*.wav

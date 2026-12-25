@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>12. The tricks on one page · Beads, explained</title>
+<script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="12-cheat-sheet">
+<svg class="defs" aria-hidden="true"><defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="d-head"/></marker>
+</defs></svg>
+<main><article>
+
+<p class="eyebrow">Chapter 12 · Reference</p>
+<h1>The tricks on one page</h1>
+<p class="lede">Every technique from the previous chapters, with the problem it solves and the file in the firmware where you can read the real thing.</p>
+
+<h2>Controls and where they are explained</h2>
+
+<figure class="fig">
+<svg viewBox="0 0 720 250" role="img" aria-labelledby="map-title">
+<title id="map-title">Beads' controls grouped by what they do, with the chapter that explains each group</title>
+<g>
+<rect x="14" y="14" width="160" height="222" rx="10" class="d-soft"/>
+<text x="94" y="38" class="d-bold d-mid">Recording</text><text x="94" y="55" class="d-small d-mid">chapter 5</text>
+<circle cx="94" cy="100" r="22" class="d-tint1"/><text x="94" y="142" class="d-text d-mid">QUALITY</text>
+<circle cx="94" cy="184" r="22" class="d-tint1"/><text x="94" y="226" class="d-text d-mid">FREEZE</text>
+</g>
+<g>
+<rect x="186" y="14" width="160" height="222" rx="10" class="d-soft"/>
+<text x="266" y="38" class="d-bold d-mid">Seeding</text><text x="266" y="55" class="d-small d-mid">chapter 7</text>
+<circle cx="266" cy="100" r="22" class="d-tint3"/><text x="266" y="142" class="d-text d-mid">SEED</text>
+<circle cx="266" cy="184" r="22" class="d-tint3"/><text x="266" y="226" class="d-text d-mid">DENSITY</text>
+</g>
+<g>
+<rect x="358" y="14" width="176" height="222" rx="10" class="d-soft"/>
+<text x="446" y="38" class="d-bold d-mid">The grain</text><text x="446" y="55" class="d-small d-mid">chapters 6 and 8</text>
+<circle cx="404" cy="96" r="20" class="d-tint2"/><text x="404" y="134" class="d-text d-mid">TIME</text>
+<circle cx="488" cy="96" r="20" class="d-tint2"/><text x="488" y="134" class="d-text d-mid">PITCH</text>
+<circle cx="404" cy="172" r="20" class="d-tint2"/><text x="404" y="210" class="d-text d-mid">SIZE</text>
+<circle cx="488" cy="172" r="20" class="d-tint2"/><text x="488" y="210" class="d-text d-mid">SHAPE</text>
+<circle cx="428" cy="114" r="7" class="d-tint4"/><circle cx="512" cy="114" r="7" class="d-tint4"/><circle cx="428" cy="190" r="7" class="d-tint4"/><circle cx="512" cy="190" r="7" class="d-tint4"/>
+<text x="446" y="228" class="d-small d-mid">small circles: attenurandomizers</text>
+</g>
+<g>
+<rect x="546" y="14" width="160" height="222" rx="10" class="d-soft"/>
+<text x="626" y="38" class="d-bold d-mid">The mix</text><text x="626" y="55" class="d-small d-mid">chapter 9</text>
+<circle cx="626" cy="86" r="16" class="d-tint5"/><text x="626" y="118" class="d-text d-mid">FEEDBACK</text>
+<circle cx="626" cy="142" r="16" class="d-tint5"/><text x="626" y="174" class="d-text d-mid">DRY/WET</text>
+<circle cx="626" cy="198" r="16" class="d-tint5"/><text x="626" y="230" class="d-text d-mid">REVERB</text>
+</g>
+</svg>
+<figcaption><b>A map of the controls.</b> This groups the controls by job; it is not a drawing of the real panel.</figcaption>
+</figure>
+
+<h2>The techniques</h2>
+
+<p>File names link to the firmware source at the commit this site was written against. They are all under <code>beads/</code>, mostly in <code>beads/dsp/</code>.</p>
+
+<h3>Storing the sound</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Technique</th><th>What it is for</th><th>Source</th><th>Ch.</th></tr></thead>
+<tbody>
+<tr><td>One block of memory, four storage formats</td><td>Trade fidelity for recording length</td><td><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/processor.h">processor.h</a>, <a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/delay_line.h">delay_line.h</a></td><td><a href="05-recording-buffer.html">5</a></td></tr>
+<tr><td>Packing two 12-bit samples into three bytes</td><td>Use every bit of memory</td><td><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/delay_line.h">delay_line.h</a></td><td><a href="05-recording-buffer.html">5</a></td></tr>
+<tr><td>Mu-law companding</td><td>Keep quiet sounds usable in 8 bits</td><td><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/mu_law.h">mu_law.h</a></td><td><a href="05-recording-buffer.html">5</a></td></tr>
+<tr><td>Filtering before lowering the sample rate</td><td>Avoid aliasing at 24 kHz</td><td><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/sample_rate_conversion_filters.h">sample_rate_conversion_filters.h</a></td><td><a href="05-recording-buffer.html">5</a></td></tr>
+<tr><td>Saved tail and cross-fade on unfreeze</td><td>No click where recording resumes</td><td><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/delay_line.h">delay_line.h</a></td><td><a href="05-recording-buffer.html">5</a></td></tr>
+<tr><td>Writing backwards, with a mirrored tail of four samples</td><td>Read four neighbours without checking for the wrap-around</td><td><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/delay_line.h">delay_line.h</a></td><td><a href="02-delay-line.html">2</a></td></tr>
+<tr><td>Hermite interpolation</td><td>Clean reading between samples at any speed</td><td><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/delay_line.h">delay_line.h</a></td><td><a href="02-delay-line.html">2</a></td></tr>
+<tr><td>Positions as whole numbers with a 10-bit fraction</td><td>Sub-sample positions without slow number conversions</td><td><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/delay_grain.h">delay_grain.h</a></td><td><a href="02-delay-line.html">2</a></td></tr>
+</tbody>
+</table></div>
+
+<h3>Shaping a grain</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Technique</th><th>What it is for</th><th>Source</th><th>Ch.</th></tr></thead>
+<tbody>
+<tr><td>Parameters fixed at birth</td><td>Knob sweeps leave a trail of distinct grains</td><td><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/delay_granular_player.h">delay_granular_player.h</a></td><td><a href="04-granular-synthesis.html">4</a></td></tr>
+<tr><td>Exponential SIZE with a reverse zone</td><td>About 10 ms to 4 s, and direction, on one knob</td><td><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/granular_player.h">granular_player.h</a></td><td><a href="06-anatomy-of-a-grain.html">6</a></td></tr>
+<tr><td>One knob morphing through four envelopes</td><td>Slice, pluck, bell and swell without a menu</td><td><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/grain_envelope.h">grain_envelope.h</a></td><td><a href="06-anatomy-of-a-grain.html">6</a></td></tr>
+<tr><td>Planning by closing speed</td><td>A fast grain never overtakes the write head</td><td><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/delay_grain.h">delay_grain.h</a></td><td><a href="06-anatomy-of-a-grain.html">6</a></td></tr>
+<tr><td>Fade in a 256-sample safety zone</td><td>A grain that does reach an end stops silently</td><td><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/delay_grain.h">delay_grain.h</a></td><td><a href="06-anatomy-of-a-grain.html">6</a></td></tr>
+<tr><td>Curved pan law</td><td>Centre grains are as loud as side grains</td><td><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/delay_grain.h">delay_grain.h</a></td><td><a href="06-anatomy-of-a-grain.html">6</a></td></tr>
+</tbody>
+</table></div>
+
+<h3>Scheduling grains</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Technique</th><th>What it is for</th><th>Source</th><th>Ch.</th></tr></thead>
+<tbody>
+<tr><td>DENSITY off at the centre, steady left, random right</td><td>Two kinds of timing on one knob</td><td><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/trigger_generator.cc">trigger_generator.cc</a></td><td><a href="07-seeding-grains.html">7</a></td></tr>
+<tr><td>Seeding between samples</td><td>A grain stream at audio rate stays in tune</td><td><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/trigger_generator.cc">trigger_generator.cc</a>, <a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/delay_grain.h">delay_grain.h</a></td><td><a href="07-seeding-grains.html">7</a></td></tr>
+<tr><td>Logarithm of a random number for the gaps</td><td>Random timing that sounds natural, with bounded gaps</td><td><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/trigger_generator.cc">trigger_generator.cc</a></td><td><a href="07-seeding-grains.html">7</a></td></tr>
+<tr><td>Fading out the next slots in advance</td><td>No click when all 32 slots are busy</td><td><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/granular_player.h">granular_player.h</a>, <a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/voice_stealing_envelope.h">voice_stealing_envelope.h</a></td><td><a href="07-seeding-grains.html">7</a></td></tr>
+<tr><td>Gain of one over the square root of the overlap</td><td>Dense and sparse textures are similarly loud</td><td><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/granular_player.h">granular_player.h</a></td><td><a href="07-seeding-grains.html">7</a></td></tr>
+<tr><td>Attenurandomizers with two distributions</td><td>Even scatter or mostly-near-with-surprises</td><td><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/randomized_parameter.h">randomized_parameter.h</a></td><td><a href="08-randomization.html">8</a></td></tr>
+<tr><td>Stereo spread driven by total randomness</td><td>Width appears when, and only when, grains differ</td><td><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/granular_player.h">granular_player.h</a></td><td><a href="08-randomization.html">8</a></td></tr>
+</tbody>
+</table></div>
+
+<h3>Around the grains</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Technique</th><th>What it is for</th><th>Source</th><th>Ch.</th></tr></thead>
+<tbody>
+<tr><td>Limiter where input and feedback meet</td><td>Feedback can exceed 100% and sustain without blowing up</td><td><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/granular_processor.h">granular_processor.h</a>, <a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/limiter.h">limiter.h</a></td><td><a href="09-feedback-and-character.html">9</a></td></tr>
+<tr><td>Treble loss and soft clipping chosen by bit depth</td><td>Each quality setting ages its repeats differently</td><td><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/granular_processor.h">granular_processor.h</a></td><td><a href="09-feedback-and-character.html">9</a></td></tr>
+<tr><td>Degrading the dry signal to match</td><td>Dry and wet belong together</td><td><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/processor.cc">processor.cc</a></td><td><a href="09-feedback-and-character.html">9</a></td></tr>
+<tr><td>Wow and flutter from a drifting short delay</td><td>Cassette pitch wobble</td><td><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/fx/wow_and_flutter.h">wow_and_flutter.h</a></td><td><a href="09-feedback-and-character.html">9</a></td></tr>
+<tr><td>Curved dry/wet law</td><td>No dip in loudness at the half-way point</td><td><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/processor.cc">processor.cc</a></td><td><a href="09-feedback-and-character.html">9</a></td></tr>
+<tr><td>All-pass smearing and two cross-fed loops</td><td>A dense reverb from ten short delay lines</td><td><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/fx/reverb.h">reverb.h</a></td><td><a href="09-feedback-and-character.html">9</a></td></tr>
+</tbody>
+</table></div>
+
+<h3>Delay mode and the rest</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Technique</th><th>What it is for</th><th>Source</th><th>Ch.</th></tr></thead>
+<tbody>
+<tr><td>The never-ending grain</td><td>A delay with no mode switch</td><td><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/processor.cc">processor.cc</a></td><td><a href="10-delay-mode.html">10</a></td></tr>
+<tr><td>Cross-fading between fixed taps</td><td>Change delay time with no pitch swoop</td><td><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/delay_controller.cc">delay_controller.cc</a></td><td><a href="10-delay-mode.html">10</a></td></tr>
+<tr><td>Clock follower that ignores small wobbles</td><td>A steady delay time from an unsteady clock</td><td><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/delay_clock.cc">delay_clock.cc</a></td><td><a href="10-delay-mode.html">10</a></td></tr>
+<tr><td>Two-head rotary pitch shifter</td><td>Transposed repeats that stay on the beat</td><td><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/tap.h">tap.h</a></td><td><a href="10-delay-mode.html">10</a></td></tr>
+<tr><td>Waveforms stored as running totals</td><td>Less aliasing in the built-in synth</td><td><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/wavetable_grain.h">wavetable_grain.h</a></td><td><a href="11-odds-and-ends.html">11</a></td></tr>
+<tr><td>Automatic input gain with a learning period</td><td>Good recordings from any signal level</td><td><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/gain_control.cc">gain_control.cc</a></td><td><a href="11-odds-and-ends.html">11</a></td></tr>
+<tr><td>Walking knob values across each block</td><td>No buzz when a knob moves</td><td><a href="https://github.com/pichenettes/stmlib/blob/d18def8/dsp/parameter_interpolator.h">parameter_interpolator.h</a></td><td><a href="11-odds-and-ends.html">11</a></td></tr>
+</tbody>
+</table></div>
+
+<h2>If you only remember three things</h2>
+
+<ol>
+<li><strong>It is all one delay line.</strong> Grains, echoes, the pitch shifter and the tape wobble are all read heads on a circular buffer, differing only in where they sit and how they move.</li>
+<li><strong>Nothing is allowed to click.</strong> A large share of the code exists to make things start, stop and change smoothly: envelopes, safety zones, the freeze tail, advance fade-outs, cross-faded taps.</li>
+<li><strong>One knob, one musical idea.</strong> The mappings are where the design lives: exponential scales, a reverse zone, an off position in the middle, two kinds of randomness on either side of noon.</li>
+</ol>
+
+</article></main>
+<script src="assets/site.js"></script>
+<script src="assets/figures.js"></script>
+</body>
+</html>

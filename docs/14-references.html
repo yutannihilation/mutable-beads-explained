@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>14. Further reading · Beads, explained</title>
+<script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="14-references">
+<svg class="defs" aria-hidden="true"><defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="d-head"/></marker>
+</defs></svg>
+<main><article>
+
+<p class="eyebrow">Chapter 14 · Reference</p>
+<h1>Further reading</h1>
+<p class="lede">Where the facts on this site come from, and where to go next. Grouped by what you might want to do.</p>
+
+<figure class="fig">
+<svg viewBox="0 0 720 150" role="img" aria-labelledby="road-title">
+<title id="road-title">A suggested reading order: this site, then the Beads manual and source, then a general DSP book, then the granular synthesis literature</title>
+<rect x="14" y="40" width="150" height="70" rx="10" class="d-tint3"/><text x="89" y="70" class="d-bold d-mid">This site</text><text x="89" y="90" class="d-small d-mid">the ideas</text>
+<path d="M164 75 H194" class="d-line" marker-end="url(#arrow)"/>
+<rect x="196" y="40" width="150" height="70" rx="10" class="d-tint1"/><text x="271" y="70" class="d-bold d-mid">Manual and source</text><text x="271" y="90" class="d-small d-mid">the real thing</text>
+<path d="M346 75 H376" class="d-line" marker-end="url(#arrow)"/>
+<rect x="378" y="40" width="150" height="70" rx="10" class="d-tint4"/><text x="453" y="70" class="d-bold d-mid">A DSP textbook</text><text x="453" y="90" class="d-small d-mid">the why</text>
+<path d="M528 75 H558" class="d-line" marker-end="url(#arrow)"/>
+<rect x="560" y="40" width="146" height="70" rx="10" class="d-tint5"/><text x="633" y="70" class="d-bold d-mid">Granular literature</text><text x="633" y="90" class="d-small d-mid">the wider field</text>
+<text x="360" y="136" class="d-small d-mid">a reasonable order to read things in</text>
+</svg>
+<figcaption><b>A reading path.</b> Each group below corresponds to one box.</figcaption>
+</figure>
+
+<h2>Beads itself</h2>
+
+<ul class="refs">
+<li><a href="https://github.com/pichenettes/eurorack/tree/f4cfa76/beads">Beads firmware source</a><span>Émilie Gillet, MIT license. The link is pinned to the commit this site was checked against. Start with <code>dsp/processor.cc</code>, then <code>dsp/granular_processor.h</code>, <code>dsp/delay_granular_player.h</code> and <code>dsp/delay_grain.h</code>. Much of it will now look familiar.</span></li>
+<li><a href="https://github.com/pichenettes/stmlib/tree/d18def8">stmlib</a><span>The small library shared by all Mutable Instruments modules: filters, soft clipping, sample-rate conversion, random numbers. Beads' source refers to it constantly.</span></li>
+<li><a href="https://pichenettes.github.io/mutable-instruments-documentation/modules/beads/manual/">Beads user manual</a><span>The official description of every control, including the clocked, gated and delay behaviours this site only summarises.</span></li>
+<li><a href="https://pichenettes.github.io/mutable-instruments-documentation/modules/beads/original_blurb/">Beads: original product description</a><span>A short statement of the design goals, in the designer's words.</span></li>
+<li><a href="https://pichenettes.github.io/mutable-instruments-documentation/trivia_and_history/beads_history/">Beads: development history</a><span>A dated diary from first sketch to production. It records, among other things, when sub-sample grain triggering, reversed grains and the delay mode were added.</span></li>
+<li><a href="https://pichenettes.github.io/mutable-instruments-documentation/modules/clouds/manual/">Clouds user manual</a> and <a href="https://github.com/pichenettes/eurorack/tree/master/clouds">Clouds source</a><span>Beads' predecessor. Its granular engine is simpler and makes a good second code-reading exercise.</span></li>
+<li><a href="https://pichenettes.github.io/mutable-instruments-documentation/tech_notes/life_of_an_audio_buffer/">Tech note: life of an audio buffer</a><span>How samples travel from the converter chip through the processor and back, block by block, in Mutable Instruments modules.</span></li>
+</ul>
+
+<h2>Learning signal processing from the start</h2>
+
+<ul class="refs">
+<li><a href="https://www.dspguide.com/">The Scientist and Engineer's Guide to Digital Signal Processing</a><span>Steven W. Smith. Free online. The gentlest serious introduction there is: sampling, filters and convolution explained with pictures and almost no advanced maths.</span></li>
+<li><a href="https://msp.ucsd.edu/techniques.htm">The Theory and Technique of Electronic Music</a><span>Miller Puckette. Free online. Chapter 7, on time shifts and delays, covers delay lines, interpolation, comb filters, all-pass filters and the two-head pitch shifter of chapter 10.</span></li>
+<li><a href="https://ccrma.stanford.edu/~jos/pasp/">Physical Audio Signal Processing</a><span>Julius O. Smith III. Free online, more mathematical. Its sections on <a href="https://ccrma.stanford.edu/~jos/pasp/Delay_Lines.html">delay lines</a>, <a href="https://ccrma.stanford.edu/~jos/pasp/Schroeder_Allpass_Sections.html">all-pass sections</a> and the <a href="https://ccrma.stanford.edu/~jos/pasp/Karplus_Strong_Algorithm.html">Karplus-Strong algorithm</a> go deeper into chapters 2 and 9.</span></li>
+<li><a href="https://ccrma.stanford.edu/~jos/filters/">Introduction to Digital Filters</a><span>Julius O. Smith III. Free online. What a one-pole filter really is, and everything that comes after it.</span></li>
+<li>DAFX: Digital Audio Effects<span>Udo Zölzer (editor), Wiley, 2nd edition 2011. The standard textbook on audio effects: delays, modulation, dynamics, pitch shifting, time stretching.</span></li>
+</ul>
+
+<h2>Granular synthesis</h2>
+
+<ul class="refs">
+<li><a href="https://direct.mit.edu/books/monograph/4180/Microsound">Microsound</a><span>Curtis Roads, MIT Press, 2001. The reference book on sound at the scale of grains: history, theory, and a catalogue of techniques.</span></li>
+<li><a href="https://www.nature.com/articles/159591a0">Acoustical Quanta and the Theory of Hearing</a><span>Dennis Gabor, Nature 159, 591–594, 1947. The paper that proposed describing sound as grains.</span></li>
+<li><a href="https://www.sfu.ca/~truax/gran.html">Granular synthesis</a><span>Barry Truax's own overview of his real-time granular work. The original paper is "Real-Time Granular Synthesis with a Digital Signal Processor", Computer Music Journal 12(2), 1988.</span></li>
+<li><a href="http://www.rossbencina.com/static/code/granular-synthesis/BencinaAudioAnecdotes310801.pdf">Implementing Real-Time Granular Synthesis</a><span>Ross Bencina, 2001. A practical guide to structuring a granular engine in software: grains, envelopes, schedulers. Very close in spirit to chapters 6 and 7.</span></li>
+</ul>
+
+<h2>Specific techniques used in Beads</h2>
+
+<ul class="refs">
+<li><a href="https://ccrma.stanford.edu/~dattorro/EffectDesignPart1.pdf">Effect Design, Part 1: Reverberator and Other Filters</a><span>Jon Dattorro, Journal of the Audio Engineering Society 45(9), 1997. The reverb structure named in Beads' source, with every delay length and coefficient spelled out.</span></li>
+<li><a href="http://yehar.com/blog/wp-content/uploads/2009/08/deip.pdf">Polynomial Interpolators for High-Quality Resampling of Oversampled Audio</a><span>Olli Niemitalo, 2001. A thorough comparison of interpolators, including the Hermite curve from chapter 2.</span></li>
+<li><a href="https://www.itu.int/rec/T-REC-G.711">ITU-T Recommendation G.711</a><span>The telephone standard that defines mu-law companding. The <a href="https://en.wikipedia.org/wiki/%CE%9C-law_algorithm">Wikipedia article</a> is an easier read.</span></li>
+<li><a href="https://pichenettes.github.io/mutable-instruments-documentation/modules/plaits/manual/">Plaits user manual</a><span>The module whose wavetables Beads borrows when it has no input.</span></li>
+<li><a href="https://dafx12.york.ac.uk/papers/dafx12_submission_69.pdf">Higher-Order Integrated Wavetable Synthesis</a><span>Andreas Franck and Vesa Välimäki, DAFx-12, 2012. The paper cited in Beads' source for storing waveforms as running totals (chapter 11).</span></li>
+</ul>
+
+<h2>Going further in Rust</h2>
+
+<ul class="refs">
+<li><a href="https://github.com/RustAudio/cpal">cpal</a><span>Cross-platform audio input and output. With it, the model on this site could process a microphone live instead of rendering files.</span></li>
+<li><a href="https://github.com/ruuda/hound">hound</a><span>A WAV reading and writing library, for when the 80 lines in <code>wav.rs</code> are not enough.</span></li>
+<li><a href="https://www.rust-lang.org/learn">Learn Rust</a><span>If the Rust in the excerpts was the unfamiliar part.</span></li>
+</ul>
+
+</article></main>
+<script src="assets/site.js"></script>
+<script src="assets/figures.js"></script>
+</body>
+</html>

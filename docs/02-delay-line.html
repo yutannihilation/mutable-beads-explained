@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2. The delay line · Beads, explained</title>
+<script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="02-delay-line">
+<svg class="defs" aria-hidden="true"><defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="d-head"/></marker>
+</defs></svg>
+<main><article>
+
+<p class="eyebrow">Chapter 2 · Effect basics</p>
+<h1>The delay line</h1>
+<p class="lede">Echo, chorus, flanger, reverb, pitch shifting and granular processing all start from the same component: a memory of the last few seconds of sound. Beads is, at heart, one big delay line with many things reading from it.</p>
+
+<h2>A loop of memory</h2>
+
+<p>A <dfn>delay line</dfn> is a row of memory cells, one sample each. Every time a new sample arrives, it is written into the next cell. When the row is full, writing wraps round to the first cell and overwrites the oldest sample. So the row always holds the most recent stretch of sound, and nothing ever has to be moved. This arrangement is called a <dfn>circular buffer</dfn>.</p>
+
+<p>To hear the past, read from a cell some distance behind the one being written. That distance is the <dfn>delay</dfn>.</p>
+
+<figure class="fig">
+<div data-fig="ring"></div>
+<figcaption><b>A circular buffer.</b> The black dot writes. The orange dot reads a fixed number of cells behind it. Change the delay and watch the orange dot move away from, or closer to, the black one.</figcaption>
+</figure>
+
+<p>In code this is a list, a position, and some care at the wrap-around:</p>
+
+<pre class="code" data-src="rust/src/delay_line.rs" data-item="pub fn write(&amp;mut self, sample: f32)"><code>/// Record one sample and move the write head forward.
+pub fn write(&amp;mut self, sample: f32) {
+    self.buffer[self.write_pos] = sample;
+    self.write_pos = (self.write_pos + 1) % self.buffer.len();
+}</code></pre>
+
+<pre class="code" data-src="rust/src/delay_line.rs" data-item="fn locate("><code>/// Split "delay samples behind the write head" into a whole-number
+/// buffer position and the fraction left over.
+fn locate(&amp;self, delay: f64) -&gt; (i64, f32) {
+    let position = self.write_pos as f64 - delay;
+    let index = position.floor();
+    (index as i64, (position - index) as f32)
+}</code></pre>
+
+<pre class="code" data-src="rust/src/delay_line.rs" data-item="pub fn read_previous("><code>/// Read `delay` samples behind the write head by taking the recorded
+/// sample just before that point, with no interpolation at all. Cheap
+/// and rough.
+pub fn read_previous(&amp;self, delay: f64) -&gt; f32 {
+    let (index, _) = self.locate(delay);
+    self.at(index)
+}</code></pre>
+
+<div class="callout beads">
+<span class="label">In Beads</span>
+<p>The recording buffer is a delay line of this kind (<a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/delay_line.h"><code>delay_line.h</code></a>). Two details differ from the Rust model. The firmware writes backwards through memory, so that "position plus delay" is always an older sample and no subtraction is needed. And it keeps a copy of the first four samples just past the end of the buffer, so that reading four neighbours in a row never has to check for the wrap-around.</p>
+</div>
+
+<h2>Echo: feeding the output back in</h2>
+
+<p>Read from the delay line and you hear the sound once more, later. To get <em>repeating</em> echoes, mix what you read back into what you write. Each trip round the loop, the sound is multiplied by a number below 1, the <dfn>feedback</dfn>, so every repeat is quieter than the last.</p>
+
+<figure class="fig">
+<svg viewBox="0 0 720 150" role="img" aria-labelledby="fb-title">
+<title id="fb-title">Feedback delay: the input is added to a scaled copy of the delayed signal, written into the delay line, and the delayed signal is also sent to the output</title>
+<text x="16" y="59" class="d-bold">IN</text>
+<path d="M42 54 H128" class="d-line" marker-end="url(#arrow)"/>
+<circle cx="146" cy="54" r="16" class="d-box"/><text x="146" y="59" class="d-bold d-mid">+</text>
+<path d="M162 54 H228" class="d-line" marker-end="url(#arrow)"/>
+<rect x="230" y="28" width="200" height="52" rx="8" class="d-tint1"/>
+<text x="330" y="50" class="d-bold d-mid">delay line</text><text x="330" y="67" class="d-small d-mid">read some distance behind</text>
+<path d="M430 54 H660" class="d-line" marker-end="url(#arrow)"/>
+<text x="668" y="59" class="d-bold">OUT</text>
+<circle cx="520" cy="54" r="3.5" class="d-head"/>
+<path d="M520 54 V118 H402" class="d-line d-s2" marker-end="url(#arrow)"/>
+<rect x="290" y="96" width="110" height="44" rx="8" class="d-tint2"/>
+<text x="345" y="123" class="d-bold d-mid">× feedback</text>
+<path d="M290 118 H146 V72" class="d-line d-s2" marker-end="url(#arrow)"/>
+<path d="M84 54 V20 H590 V46" class="d-dash" marker-end="url(#arrow)"/>
+<text x="330" y="13" class="d-small d-mid">the original, mixed in at the output</text>
+</svg>
+<figcaption><b>An echo effect.</b> The orange path is the loop. With feedback at 0.5, each repeat is half as loud as the one before.</figcaption>
+</figure>
+
+<figure class="fig">
+<div data-fig="echo"></div>
+<figcaption><b>Repeats of an echo.</b> Feedback sets how fast the repeats die away. Delay time sets how far apart they are.</figcaption>
+</figure>
+
+<div class="audio-grid">
+<div class="audio"><b>The test sound</b><span>A plucked arpeggio. Every other example starts from this.</span><audio controls preload="metadata" src="audio/source.wav"></audio></div>
+<div class="audio"><b>Echo</b><span>Delay 300 ms, feedback 50%.</span><audio controls preload="metadata" src="audio/echo.wav"></audio></div>
+</div>
+
+<h3>Very short delays turn into pitch</h3>
+
+<p>Shorten the delay to a few milliseconds and the repeats come so fast that the ear stops hearing them as echoes. They fuse into a ringing tone whose pitch is one divided by the delay time: a 4 ms delay rings at 250 Hz. This is a <dfn>comb filter</dfn>, and it is the basis of flangers and of plucked-string synthesis.</p>
+
+<div class="audio"><b>Comb filter</b><span>The same echo, with a 4 ms delay and 90% feedback. Listen for the metallic ring at 250 Hz.</span><audio controls preload="metadata" src="audio/comb.wav"></audio></div>
+
+<p>The plucked test sound used all over this site is made exactly that way: a burst of noise circulating in a very short delay line, losing a little treble on each trip.</p>
+
+<pre class="code" data-src="rust/src/source.rs" data-item="fn pluck("><code>/// One plucked note.
+fn pluck(frequency: f32, seconds: f32, sample_rate: f32, rng: &amp;mut Rng) -&gt; Vec&lt;f32&gt; {
+    let period = (sample_rate / frequency) as f64;
+    let mut string = DelayLine::new(period as usize + 8);
+    let mut previous = 0.0;
+    (0..(seconds * sample_rate) as usize)
+        .map(|n| {
+            let burst = if (n as f64) &lt; period {
+                rng.bipolar()
+            } else {
+                0.0
+            };
+            let echo = string.read_linear(period);
+            let sample = burst + 0.996 * 0.5 * (echo + previous);
+            previous = echo;
+            string.write(sample);
+            sample
+        })
+        .collect()
+}</code></pre>
+
+<h2>Reading between the samples</h2>
+
+<p>So far the delay was a whole number of samples. But a delay of 100.5 samples, or one that glides smoothly from 100 to 101, needs a value that lies <em>between</em> two recorded samples. Nobody measured that value, so it has to be estimated. This is <dfn>interpolation</dfn>.</p>
+
+<figure class="fig">
+<div data-fig="interp"></div>
+<figcaption><b>Three estimates.</b> Black dots are what was recorded. The dashed line is the sound they came from. Move the read position between two dots and compare how close each method gets.</figcaption>
+</figure>
+
+<p>Taking the sample just before the read position is free but rough. Drawing a straight line between the two neighbours is much better. Drawing a smooth curve through four neighbours is better still, and that is what Beads does for grains. The curve it uses is called a <dfn>Hermite</dfn> interpolator.</p>
+
+<pre class="code" data-src="rust/src/delay_line.rs" data-item="pub fn read(&amp;self, delay: f64)"><code>/// Read between samples by drawing a smooth curve through four of them.
+/// This is what Beads uses for grains. `delay` should be at least 3.
+pub fn read(&amp;self, delay: f64) -&gt; f32 {
+    let (index, t) = self.locate(delay);
+    hermite(
+        self.at(index - 1),
+        self.at(index),
+        self.at(index + 1),
+        self.at(index + 2),
+        t,
+    )
+}</code></pre>
+
+<pre class="code" data-src="rust/src/delay_line.rs" data-item="pub fn hermite("><code>/// Hermite interpolation: the value at fraction `t` of the way from `x0` to
+/// `x1`, on a smooth curve that also takes the neighbours on each side into
+/// account.
+pub fn hermite(xm1: f32, x0: f32, x1: f32, x2: f32, t: f32) -&gt; f32 {
+    let c = (x1 - xm1) * 0.5;
+    let v = x0 - x1;
+    let w = c + v;
+    let a = w + v + (x2 - x0) * 0.5;
+    let b_neg = w + a;
+    (((a * t) - b_neg) * t + c) * t + x0
+}</code></pre>
+
+<div class="callout beads">
+<span class="label">In Beads</span>
+<p>Read positions are stored as whole numbers in which the lowest 10 bits are the fraction, so a position can be specified to 1/1024 of a sample without any floating-point conversion (<a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/delay_grain.h"><code>delay_grain.h</code></a>). The Rust model uses an ordinary 64-bit decimal number instead.</p>
+</div>
+
+<h2>A moving read head changes the pitch</h2>
+
+<p>Here is the idea that makes granular processing possible. The write head advances one sample per sample. If a read head advances at the same pace, it stays the same distance behind and plays the sound as it was. But if the read head moves <em>faster</em>, it reads the recorded wave in less time than it took to record. The wave's cycles go by quicker, so the pitch goes up. If it moves slower, the pitch goes down.</p>
+
+<p>Musicians count pitch in octaves and semitones. One <dfn>octave</dfn> up is double the frequency. An octave is divided into twelve equal steps called <dfn>semitones</dfn>, the distance between neighbouring keys on a piano.</p>
+
+<figure class="fig">
+<svg viewBox="0 0 720 262" role="img" aria-labelledby="mh-title">
+<title id="mh-title">Three tapes. A read head moving at the same speed as the write head keeps its distance; a faster one closes the gap and raises the pitch; a slower one falls behind and lowers the pitch</title>
+<g>
+<rect x="20" y="24" width="480" height="40" rx="5" class="d-soft"/>
+<path d="M26.0 44.0 L28.0 39.9 L30.0 36.3 L32.0 33.6 L34.0 32.2 L36.0 32.2 L38.0 33.6 L40.0 36.3 L42.0 39.9 L44.0 44.0 L46.0 48.1 L48.0 51.7 L50.0 54.4 L52.0 55.8 L54.0 55.8 L56.0 54.4 L58.0 51.7 L60.0 48.1 L62.0 44.0 L64.0 39.9 L66.0 36.3 L68.0 33.6 L70.0 32.2 L72.0 32.2 L74.0 33.6 L76.0 36.3 L78.0 39.9 L80.0 44.0 L82.0 48.1 L84.0 51.7 L86.0 54.4 L88.0 55.8 L90.0 55.8 L92.0 54.4 L94.0 51.7 L96.0 48.1 L98.0 44.0 L100.0 39.9 L102.0 36.3 L104.0 33.6 L106.0 32.2 L108.0 32.2 L110.0 33.6 L112.0 36.3 L114.0 39.9 L116.0 44.0 L118.0 48.1 L120.0 51.7 L122.0 54.4 L124.0 55.8 L126.0 55.8 L128.0 54.4 L130.0 51.7 L132.0 48.1 L134.0 44.0 L136.0 39.9 L138.0 36.3 L140.0 33.6 L142.0 32.2 L144.0 32.2 L146.0 33.6 L148.0 36.3 L150.0 39.9 L152.0 44.0 L154.0 48.1 L156.0 51.7 L158.0 54.4 L160.0 55.8 L162.0 55.8 L164.0 54.4 L166.0 51.7 L168.0 48.1 L170.0 44.0 L172.0 39.9 L174.0 36.3 L176.0 33.6 L178.0 32.2 L180.0 32.2 L182.0 33.6 L184.0 36.3 L186.0 39.9 L188.0 44.0 L190.0 48.1 L192.0 51.7 L194.0 54.4 L196.0 55.8 L198.0 55.8 L200.0 54.4 L202.0 51.7 L204.0 48.1 L206.0 44.0 L208.0 39.9 L210.0 36.3 L212.0 33.6 L214.0 32.2 L216.0 32.2 L218.0 33.6 L220.0 36.3 L222.0 39.9 L224.0 44.0 L226.0 48.1 L228.0 51.7 L230.0 54.4 L232.0 55.8 L234.0 55.8 L236.0 54.4 L238.0 51.7 L240.0 48.1 L242.0 44.0 L244.0 39.9 L246.0 36.3 L248.0 33.6 L250.0 32.2 L252.0 32.2 L254.0 33.6 L256.0 36.3 L258.0 39.9 L260.0 44.0 L262.0 48.1 L264.0 51.7 L266.0 54.4 L268.0 55.8 L270.0 55.8 L272.0 54.4 L274.0 51.7 L276.0 48.1 L278.0 44.0 L280.0 39.9 L282.0 36.3 L284.0 33.6 L286.0 32.2 L288.0 32.2 L290.0 33.6 L292.0 36.3 L294.0 39.9 L296.0 44.0 L298.0 48.1 L300.0 51.7 L302.0 54.4 L304.0 55.8 L306.0 55.8 L308.0 54.4 L310.0 51.7 L312.0 48.1 L314.0 44.0 L316.0 39.9 L318.0 36.3 L320.0 33.6 L322.0 32.2 L324.0 32.2 L326.0 33.6 L328.0 36.3 L330.0 39.9 L332.0 44.0 L334.0 48.1 L336.0 51.7 L338.0 54.4 L340.0 55.8 L342.0 55.8 L344.0 54.4 L346.0 51.7 L348.0 48.1 L350.0 44.0 L352.0 39.9 L354.0 36.3 L356.0 33.6 L358.0 32.2 L360.0 32.2 L362.0 33.6 L364.0 36.3 L366.0 39.9 L368.0 44.0 L370.0 48.1 L372.0 51.7 L374.0 54.4 L376.0 55.8 L378.0 55.8 L380.0 54.4 L382.0 51.7 L384.0 48.1 L386.0 44.0 L388.0 39.9 L390.0 36.3 L392.0 33.6 L394.0 32.2 L396.0 32.2 L398.0 33.6 L400.0 36.3 L402.0 39.9 L404.0 44.0 L406.0 48.1 L408.0 51.7 L410.0 54.4 L412.0 55.8 L414.0 55.8 L416.0 54.4 L418.0 51.7 L420.0 48.1 L422.0 44.0 L424.0 39.9 L426.0 36.3 L428.0 33.6 L430.0 32.2 L432.0 32.2 L434.0 33.6 L436.0 36.3 L438.0 39.9 L440.0 44.0 L442.0 48.1 L444.0 51.7 L446.0 54.4 L448.0 55.8 L450.0 55.8 L452.0 54.4 L454.0 51.7 L456.0 48.1 L458.0 44.0 L460.0 39.9 L462.0 36.3 L464.0 33.6 L466.0 32.2 L468.0 32.2 L470.0 33.6 L472.0 36.3 L474.0 39.9 L476.0 44.0 L478.0 48.1 L480.0 51.7 L482.0 54.4 L484.0 55.8 L486.0 55.8 L488.0 54.4 L490.0 51.7 L492.0 48.1 L494.0 44.0" class="d-wave" style="stroke:var(--ink-2);stroke-width:1.2"/>
+<rect x="494" y="16" width="10" height="56" rx="2" class="d-head"/>
+<path d="M506 12 H546" class="d-line" marker-end="url(#arrow)"/>
+<rect x="296" y="16" width="8" height="56" rx="2" class="d-f1"/>
+<path d="M306 12 H346" class="d-line d-s1" marker-end="url(#arrow)"/>
+<text x="560" y="36" class="d-bold">Same speed</text><text x="560" y="54" class="d-small">gap stays, pitch unchanged</text>
+</g>
+<g>
+<rect x="20" y="110" width="480" height="40" rx="5" class="d-soft"/>
+<path d="M26.0 130.0 L28.0 125.9 L30.0 122.3 L32.0 119.6 L34.0 118.2 L36.0 118.2 L38.0 119.6 L40.0 122.3 L42.0 125.9 L44.0 130.0 L46.0 134.1 L48.0 137.7 L50.0 140.4 L52.0 141.8 L54.0 141.8 L56.0 140.4 L58.0 137.7 L60.0 134.1 L62.0 130.0 L64.0 125.9 L66.0 122.3 L68.0 119.6 L70.0 118.2 L72.0 118.2 L74.0 119.6 L76.0 122.3 L78.0 125.9 L80.0 130.0 L82.0 134.1 L84.0 137.7 L86.0 140.4 L88.0 141.8 L90.0 141.8 L92.0 140.4 L94.0 137.7 L96.0 134.1 L98.0 130.0 L100.0 125.9 L102.0 122.3 L104.0 119.6 L106.0 118.2 L108.0 118.2 L110.0 119.6 L112.0 122.3 L114.0 125.9 L116.0 130.0 L118.0 134.1 L120.0 137.7 L122.0 140.4 L124.0 141.8 L126.0 141.8 L128.0 140.4 L130.0 137.7 L132.0 134.1 L134.0 130.0 L136.0 125.9 L138.0 122.3 L140.0 119.6 L142.0 118.2 L144.0 118.2 L146.0 119.6 L148.0 122.3 L150.0 125.9 L152.0 130.0 L154.0 134.1 L156.0 137.7 L158.0 140.4 L160.0 141.8 L162.0 141.8 L164.0 140.4 L166.0 137.7 L168.0 134.1 L170.0 130.0 L172.0 125.9 L174.0 122.3 L176.0 119.6 L178.0 118.2 L180.0 118.2 L182.0 119.6 L184.0 122.3 L186.0 125.9 L188.0 130.0 L190.0 134.1 L192.0 137.7 L194.0 140.4 L196.0 141.8 L198.0 141.8 L200.0 140.4 L202.0 137.7 L204.0 134.1 L206.0 130.0 L208.0 125.9 L210.0 122.3 L212.0 119.6 L214.0 118.2 L216.0 118.2 L218.0 119.6 L220.0 122.3 L222.0 125.9 L224.0 130.0 L226.0 134.1 L228.0 137.7 L230.0 140.4 L232.0 141.8 L234.0 141.8 L236.0 140.4 L238.0 137.7 L240.0 134.1 L242.0 130.0 L244.0 125.9 L246.0 122.3 L248.0 119.6 L250.0 118.2 L252.0 118.2 L254.0 119.6 L256.0 122.3 L258.0 125.9 L260.0 130.0 L262.0 134.1 L264.0 137.7 L266.0 140.4 L268.0 141.8 L270.0 141.8 L272.0 140.4 L274.0 137.7 L276.0 134.1 L278.0 130.0 L280.0 125.9 L282.0 122.3 L284.0 119.6 L286.0 118.2 L288.0 118.2 L290.0 119.6 L292.0 122.3 L294.0 125.9 L296.0 130.0 L298.0 134.1 L300.0 137.7 L302.0 140.4 L304.0 141.8 L306.0 141.8 L308.0 140.4 L310.0 137.7 L312.0 134.1 L314.0 130.0 L316.0 125.9 L318.0 122.3 L320.0 119.6 L322.0 118.2 L324.0 118.2 L326.0 119.6 L328.0 122.3 L330.0 125.9 L332.0 130.0 L334.0 134.1 L336.0 137.7 L338.0 140.4 L340.0 141.8 L342.0 141.8 L344.0 140.4 L346.0 137.7 L348.0 134.1 L350.0 130.0 L352.0 125.9 L354.0 122.3 L356.0 119.6 L358.0 118.2 L360.0 118.2 L362.0 119.6 L364.0 122.3 L366.0 125.9 L368.0 130.0 L370.0 134.1 L372.0 137.7 L374.0 140.4 L376.0 141.8 L378.0 141.8 L380.0 140.4 L382.0 137.7 L384.0 134.1 L386.0 130.0 L388.0 125.9 L390.0 122.3 L392.0 119.6 L394.0 118.2 L396.0 118.2 L398.0 119.6 L400.0 122.3 L402.0 125.9 L404.0 130.0 L406.0 134.1 L408.0 137.7 L410.0 140.4 L412.0 141.8 L414.0 141.8 L416.0 140.4 L418.0 137.7 L420.0 134.1 L422.0 130.0 L424.0 125.9 L426.0 122.3 L428.0 119.6 L430.0 118.2 L432.0 118.2 L434.0 119.6 L436.0 122.3 L438.0 125.9 L440.0 130.0 L442.0 134.1 L444.0 137.7 L446.0 140.4 L448.0 141.8 L450.0 141.8 L452.0 140.4 L454.0 137.7 L456.0 134.1 L458.0 130.0 L460.0 125.9 L462.0 122.3 L464.0 119.6 L466.0 118.2 L468.0 118.2 L470.0 119.6 L472.0 122.3 L474.0 125.9 L476.0 130.0 L478.0 134.1 L480.0 137.7 L482.0 140.4 L484.0 141.8 L486.0 141.8 L488.0 140.4 L490.0 137.7 L492.0 134.1 L494.0 130.0" class="d-wave" style="stroke:var(--ink-2);stroke-width:1.2"/>
+<rect x="494" y="102" width="10" height="56" rx="2" class="d-head"/>
+<path d="M506 98 H546" class="d-line" marker-end="url(#arrow)"/>
+<rect x="296" y="102" width="8" height="56" rx="2" class="d-f2"/>
+<path d="M306 98 H386" class="d-line d-s2" marker-end="url(#arrow)"/>
+<text x="560" y="122" class="d-bold">Twice as fast</text><text x="560" y="140" class="d-small">gap shrinks, one octave up</text>
+</g>
+<g>
+<rect x="20" y="196" width="480" height="40" rx="5" class="d-soft"/>
+<path d="M26.0 216.0 L28.0 211.9 L30.0 208.3 L32.0 205.6 L34.0 204.2 L36.0 204.2 L38.0 205.6 L40.0 208.3 L42.0 211.9 L44.0 216.0 L46.0 220.1 L48.0 223.7 L50.0 226.4 L52.0 227.8 L54.0 227.8 L56.0 226.4 L58.0 223.7 L60.0 220.1 L62.0 216.0 L64.0 211.9 L66.0 208.3 L68.0 205.6 L70.0 204.2 L72.0 204.2 L74.0 205.6 L76.0 208.3 L78.0 211.9 L80.0 216.0 L82.0 220.1 L84.0 223.7 L86.0 226.4 L88.0 227.8 L90.0 227.8 L92.0 226.4 L94.0 223.7 L96.0 220.1 L98.0 216.0 L100.0 211.9 L102.0 208.3 L104.0 205.6 L106.0 204.2 L108.0 204.2 L110.0 205.6 L112.0 208.3 L114.0 211.9 L116.0 216.0 L118.0 220.1 L120.0 223.7 L122.0 226.4 L124.0 227.8 L126.0 227.8 L128.0 226.4 L130.0 223.7 L132.0 220.1 L134.0 216.0 L136.0 211.9 L138.0 208.3 L140.0 205.6 L142.0 204.2 L144.0 204.2 L146.0 205.6 L148.0 208.3 L150.0 211.9 L152.0 216.0 L154.0 220.1 L156.0 223.7 L158.0 226.4 L160.0 227.8 L162.0 227.8 L164.0 226.4 L166.0 223.7 L168.0 220.1 L170.0 216.0 L172.0 211.9 L174.0 208.3 L176.0 205.6 L178.0 204.2 L180.0 204.2 L182.0 205.6 L184.0 208.3 L186.0 211.9 L188.0 216.0 L190.0 220.1 L192.0 223.7 L194.0 226.4 L196.0 227.8 L198.0 227.8 L200.0 226.4 L202.0 223.7 L204.0 220.1 L206.0 216.0 L208.0 211.9 L210.0 208.3 L212.0 205.6 L214.0 204.2 L216.0 204.2 L218.0 205.6 L220.0 208.3 L222.0 211.9 L224.0 216.0 L226.0 220.1 L228.0 223.7 L230.0 226.4 L232.0 227.8 L234.0 227.8 L236.0 226.4 L238.0 223.7 L240.0 220.1 L242.0 216.0 L244.0 211.9 L246.0 208.3 L248.0 205.6 L250.0 204.2 L252.0 204.2 L254.0 205.6 L256.0 208.3 L258.0 211.9 L260.0 216.0 L262.0 220.1 L264.0 223.7 L266.0 226.4 L268.0 227.8 L270.0 227.8 L272.0 226.4 L274.0 223.7 L276.0 220.1 L278.0 216.0 L280.0 211.9 L282.0 208.3 L284.0 205.6 L286.0 204.2 L288.0 204.2 L290.0 205.6 L292.0 208.3 L294.0 211.9 L296.0 216.0 L298.0 220.1 L300.0 223.7 L302.0 226.4 L304.0 227.8 L306.0 227.8 L308.0 226.4 L310.0 223.7 L312.0 220.1 L314.0 216.0 L316.0 211.9 L318.0 208.3 L320.0 205.6 L322.0 204.2 L324.0 204.2 L326.0 205.6 L328.0 208.3 L330.0 211.9 L332.0 216.0 L334.0 220.1 L336.0 223.7 L338.0 226.4 L340.0 227.8 L342.0 227.8 L344.0 226.4 L346.0 223.7 L348.0 220.1 L350.0 216.0 L352.0 211.9 L354.0 208.3 L356.0 205.6 L358.0 204.2 L360.0 204.2 L362.0 205.6 L364.0 208.3 L366.0 211.9 L368.0 216.0 L370.0 220.1 L372.0 223.7 L374.0 226.4 L376.0 227.8 L378.0 227.8 L380.0 226.4 L382.0 223.7 L384.0 220.1 L386.0 216.0 L388.0 211.9 L390.0 208.3 L392.0 205.6 L394.0 204.2 L396.0 204.2 L398.0 205.6 L400.0 208.3 L402.0 211.9 L404.0 216.0 L406.0 220.1 L408.0 223.7 L410.0 226.4 L412.0 227.8 L414.0 227.8 L416.0 226.4 L418.0 223.7 L420.0 220.1 L422.0 216.0 L424.0 211.9 L426.0 208.3 L428.0 205.6 L430.0 204.2 L432.0 204.2 L434.0 205.6 L436.0 208.3 L438.0 211.9 L440.0 216.0 L442.0 220.1 L444.0 223.7 L446.0 226.4 L448.0 227.8 L450.0 227.8 L452.0 226.4 L454.0 223.7 L456.0 220.1 L458.0 216.0 L460.0 211.9 L462.0 208.3 L464.0 205.6 L466.0 204.2 L468.0 204.2 L470.0 205.6 L472.0 208.3 L474.0 211.9 L476.0 216.0 L478.0 220.1 L480.0 223.7 L482.0 226.4 L484.0 227.8 L486.0 227.8 L488.0 226.4 L490.0 223.7 L492.0 220.1 L494.0 216.0" class="d-wave" style="stroke:var(--ink-2);stroke-width:1.2"/>
+<rect x="494" y="188" width="10" height="56" rx="2" class="d-head"/>
+<path d="M506 184 H546" class="d-line" marker-end="url(#arrow)"/>
+<rect x="296" y="188" width="8" height="56" rx="2" class="d-f3"/>
+<path d="M306 184 H326" class="d-line d-s3" marker-end="url(#arrow)"/>
+<text x="560" y="208" class="d-bold">Half as fast</text><text x="560" y="226" class="d-small">gap grows, one octave down</text>
+</g>
+</svg>
+<figcaption><b>Speed is pitch.</b> Black is the write head, colour is the read head, and the arrows show how far each moves in the same time. Twelve semitones up means twice as fast; twelve down means half as fast.</figcaption>
+</figure>
+
+<div class="audio"><b>A read head that speeds up and slows down</b><span>One read head whose distance from the write head swings between 50 and 450 ms. While it closes in, the pitch rises; while it backs off, the pitch falls.</span><audio controls preload="metadata" src="audio/moving-head.wav"></audio></div>
+
+<p>There is a catch, and it shapes a lot of Beads' design. A read head that is faster than the write head keeps closing the gap, and it cannot overtake: beyond the write head there is no sound yet. A head that is slower keeps falling behind until it reaches the oldest end of the buffer. So a head can only play at a different pitch <em>for a while</em>. A grain is precisely a read head that plays for a while and then stops. <a href="06-anatomy-of-a-grain.html">Chapter 6</a> shows how Beads plans each grain so it never runs into either end.</p>
+
+<div class="callout words">
+<span class="label">In plain words</span>
+<p><strong>How far behind</strong> you read decides <em>when</em> you hear the sound again. <strong>How fast</strong> you read decides its <em>pitch</em>. Those two are independent, and Beads gives each its own knob: <span class="knob">TIME</span> and <span class="knob">PITCH</span>.</p>
+</div>
+
+<h2>What to remember</h2>
+
+<ul>
+<li>A delay line is a circular buffer holding the most recent sound. One head writes; any number of heads may read.</li>
+<li>Feeding the delayed sound back into the input gives repeating echoes. Very short delays ring at a pitch.</li>
+<li>Reading between samples needs interpolation. Beads uses a smooth curve through four neighbours.</li>
+<li>A read head that moves faster or slower than the write head changes the pitch, but can only do so for a limited time.</li>
+</ul>
+
+</article></main>
+<script src="assets/site.js"></script>
+<script src="assets/figures.js"></script>
+</body>
+</html>

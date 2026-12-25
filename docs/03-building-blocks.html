@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3. Small building blocks · Beads, explained</title>
+<script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="03-building-blocks">
+<svg class="defs" aria-hidden="true"><defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="d-head"/></marker>
+</defs></svg>
+<main><article>
+
+<p class="eyebrow">Chapter 3 · Effect basics</p>
+<h1>Small building blocks</h1>
+<p class="lede">Besides the delay line, Beads leans on four small tools: a smoother, a soft clipper, a limiter and a fade curve. Each is a few lines of code, and each turns up again and again in the later chapters.</p>
+
+<h2>The smoother: a one-pole low-pass filter</h2>
+
+<p>A <dfn>low-pass filter</dfn> lets slow changes through and holds fast changes back. For sound, fast changes are treble, so a low-pass filter makes things duller. The simplest one there is works like this: keep a running value, and on every sample move it a fixed fraction of the way towards the input.</p>
+
+<figure class="fig">
+<div data-fig="onepole"></div>
+<figcaption><b>A lazy follower.</b> A small coefficient makes the output slow to react: the jitter disappears and the jumps turn into ramps. A coefficient of 1 follows the input exactly.</figcaption>
+</figure>
+
+<pre class="code" data-src="rust/src/basics.rs" data-item="pub struct OnePole"><code>/// The simplest low-pass filter: every sample, move a fraction of the way
+/// from where we are to where the input is.
+///
+/// A `coefficient` of 1.0 follows the input exactly (no filtering);
+/// a small coefficient follows it lazily (a lot of smoothing).
+#[derive(Default)]
+pub struct OnePole {
+    state: f32,
+}</code></pre>
+
+<pre class="code" data-src="rust/src/basics.rs" data-item="impl OnePole"><code>impl OnePole {
+    pub fn process(&amp;mut self, input: f32, coefficient: f32) -&gt; f32 {
+        self.state += coefficient * (input - self.state);
+        self.state
+    }
+}</code></pre>
+
+<p>That one line of arithmetic does a surprising number of jobs in Beads:</p>
+
+<ul>
+<li>It dulls the sound a little on every trip round the feedback loop, the way real tape loses treble (<a href="09-feedback-and-character.html">chapter 9</a>).</li>
+<li>It makes the reverb tail darker as it fades, like a real room.</li>
+<li>It smooths knob movements, so turning a knob does not produce a string of tiny jumps in the sound (known as <dfn>zipper noise</dfn>).</li>
+</ul>
+
+<p>Turn it upside down and you get the opposite filter. Whatever the smoother keeps is the slow part of the signal; subtract that from the input and only the fast part is left. That is a <dfn>high-pass filter</dfn>. Beads uses one to remove any constant offset from the feedback loop, since an offset going round a loop would build up.</p>
+
+<pre class="code" data-src="rust/src/basics.rs" data-item="impl DcBlocker"><code>impl DcBlocker {
+    pub fn new(cutoff_hz: f32, sample_rate: f32) -&gt; Self {
+        Self {
+            slow_part: OnePole::default(),
+            coefficient: (TAU * cutoff_hz / sample_rate).min(1.0),
+        }
+    }
+
+    pub fn process(&amp;mut self, input: f32) -&gt; f32 {
+        input - self.slow_part.process(input, self.coefficient)
+    }
+}</code></pre>
+
+<h2>The soft clipper</h2>
+
+<p>Samples must stay between -1 and +1. When arithmetic pushes them beyond, something has to give. The crude answer is to cut the value off at the limit, which is <dfn>hard clipping</dfn>. It turns smooth peaks into flat tops with sharp corners, and sharp corners are harsh buzz.</p>
+
+<p><dfn>Soft clipping</dfn> bends the signal towards the limit gradually instead. Quiet sounds pass almost unchanged, loud ones get squashed, and there are no corners. This is roughly what magnetic tape and valve amplifiers do, and it is why overdriving them sounds warm instead of broken. The effect is also called <dfn>saturation</dfn>.</p>
+
+<figure class="fig">
+<div data-fig="softclip"></div>
+<figcaption><b>Cutting versus bending.</b> Left: the rule each clipper applies. Right: what the rule does to a sine wave that is too loud. The dotted vertical lines mark how far the input swings.</figcaption>
+</figure>
+
+<pre class="code" data-src="rust/src/basics.rs" data-item="pub fn soft_clip("><code>/// Squash a signal so that it never exceeds -1..+1, bending gently instead
+/// of cutting off flat. This is what gives the tape settings their warmth.
+pub fn soft_clip(x: f32) -&gt; f32 {
+    if x &lt; -3.0 {
+        -1.0
+    } else if x &gt; 3.0 {
+        1.0
+    } else {
+        x * (27.0 + x * x) / (27.0 + 9.0 * x * x)
+    }
+}</code></pre>
+
+<div class="callout beads">
+<span class="label">In Beads</span>
+<p>This exact curve is <code>SoftClip</code> in the shared library <a href="https://github.com/pichenettes/stmlib/blob/d18def8/dsp/dsp.h"><code>stmlib/dsp/dsp.h</code></a>. Three of the four quality settings push the feedback loop through it, gently at 12 bits and harder at 8 bits. Only Bright digital keeps the loop clean. That difference is a large part of why the settings feel different to play.</p>
+</div>
+
+<h2>The limiter</h2>
+
+<p>A <dfn>limiter</dfn> is an automatic hand on a volume knob. It keeps track of how loud the signal has been lately. As long as that is under a ceiling, it does nothing. When the level goes over, it turns the volume down by exactly enough to bring the level back to the ceiling.</p>
+
+<p>The tracking is deliberately lopsided: it reacts to a rise quickly, so loud peaks are caught, and lets go slowly, so the volume does not flutter up and down with every cycle of the wave.</p>
+
+<pre class="code" data-src="rust/src/basics.rs" data-item="impl Limiter"><code>impl Limiter {
+    /// `release` is how fast the tracked level falls back, per sample.
+    pub fn new(release: f32, ceiling: f32) -&gt; Self {
+        Self {
+            peak: 0.5,
+            smoothed_peak: 0.5,
+            release,
+            ceiling,
+        }
+    }
+
+    /// Feed the current loudness, get back the gain to multiply by.
+    pub fn gain(&amp;mut self, level: f32) -&gt; f32 {
+        let level = level.abs().min(40.0);
+        follow(&amp;mut self.peak, level, 0.1, self.release);
+        follow(&amp;mut self.smoothed_peak, self.peak, 0.5, self.release);
+        if self.smoothed_peak &lt;= self.ceiling {
+            1.0
+        } else {
+            self.ceiling / self.smoothed_peak
+        }
+    }
+}</code></pre>
+
+<pre class="code" data-src="rust/src/basics.rs" data-item="fn follow("><code>/// Like a one-pole filter, but with different speeds for going up and down.
+fn follow(state: &amp;mut f32, target: f32, up: f32, down: f32) {
+    let error = target - *state;
+    *state += error * if error &gt; 0.0 { up } else { down };
+}</code></pre>
+
+<div class="callout beads">
+<span class="label">In Beads</span>
+<p>There are three limiters in the signal path (<a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/limiter.h"><code>limiter.h</code></a>): one where input and feedback are added, one before the reverb, and one at the output. They are why you can turn feedback all the way up without the module howling off into distortion.</p>
+</div>
+
+<p>Unlike a clipper, a limiter does not change the <em>shape</em> of the wave, only its size. A clipper is instant and adds colour; a limiter is gradual and stays clean. Beads uses both, in different places, on purpose.</p>
+
+<h2>The fade curve</h2>
+
+<p>Whenever a sound has to appear or disappear, it must be faded, or there is a click. The obvious fade is a straight ramp. A straight ramp still has two corners, one where it starts and one where it ends, and a careful ear can hear those. Beads uses an S-shaped ramp that starts flat, ends flat, and has no corners at all.</p>
+
+<figure class="fig">
+<svg viewBox="0 0 720 200" role="img" aria-labelledby="ss-title">
+<title id="ss-title">A straight ramp from zero to one, with corners at both ends, next to an S-shaped ramp that starts and ends flat</title>
+<g>
+<path d="M60 160 H320 M60 160 V30" class="d-thin"/>
+<path d="M60 160 H110 L270 40 H320" class="d-wave d-s2"/>
+<circle cx="110" cy="160" r="5" class="d-f2"/><circle cx="270" cy="40" r="5" class="d-f2"/>
+<text x="190" y="186" class="d-bold d-mid">Straight ramp</text>
+<text x="102" y="150" class="d-small d-end">corner</text><text x="278" y="30" class="d-small">corner</text>
+<text x="52" y="164" class="d-small d-end">0</text><text x="52" y="44" class="d-small d-end">1</text>
+</g>
+<g>
+<path d="M400 160 H660 M400 160 V30" class="d-thin"/>
+<path d="M400 160 H450" class="d-wave d-s1"/><path d="M450.0 160.0 L454.0 159.8 L458.0 159.1 L462.0 158.1 L466.0 156.6 L470.0 154.8 L474.0 152.7 L478.0 150.3 L482.0 147.5 L486.0 144.5 L490.0 141.2 L494.0 137.8 L498.0 134.1 L502.0 130.2 L506.0 126.2 L510.0 122.0 L514.0 117.8 L518.0 113.4 L522.0 109.0 L526.0 104.5 L530.0 100.0 L534.0 95.5 L538.0 91.0 L542.0 86.6 L546.0 82.2 L550.0 78.0 L554.0 73.8 L558.0 69.8 L562.0 65.9 L566.0 62.2 L570.0 58.8 L574.0 55.5 L578.0 52.5 L582.0 49.7 L586.0 47.3 L590.0 45.2 L594.0 43.4 L598.0 41.9 L602.0 40.9 L606.0 40.2 L610.0 40.0" class="d-wave d-s1"/><path d="M610 40 H660" class="d-wave d-s1"/>
+<text x="530" y="186" class="d-bold d-mid">Smoothstep</text>
+<text x="408" y="148" class="d-small">leaves gently</text><text x="618" y="30" class="d-small">arrives gently</text>
+<text x="392" y="164" class="d-small d-end">0</text><text x="392" y="44" class="d-small d-end">1</text>
+</g>
+</svg>
+<figcaption><b>Two ways from 0 to 1.</b> Both take the same time. The S-curve on the right is called smoothstep.</figcaption>
+</figure>
+
+<pre class="code" data-src="rust/src/basics.rs" data-item="pub fn smoothstep("><code>/// An S-shaped curve from 0 to 1 that starts and ends flat.
+/// Used for every fade that must not click.
+pub fn smoothstep(x: f32) -&gt; f32 {
+    let x = x.clamp(0.0, 1.0);
+    x * x * (3.0 - 2.0 * x)
+}</code></pre>
+
+<p>You will meet smoothstep in the grain's volume curve, in the cross-fade that hides the seam when recording resumes after a freeze, in the fade that protects grains near the write head, and in the switch to delay mode.</p>
+
+<h2>Where each block shows up</h2>
+
+<div class="table-wrap"><table>
+<thead><tr><th>Block</th><th>What it does</th><th>Where Beads uses it</th></tr></thead>
+<tbody>
+<tr><td>One-pole low-pass</td><td>Smooths; removes treble</td><td>Feedback loop, reverb, knob smoothing, tape wobble</td></tr>
+<tr><td>High-pass</td><td>Removes constant offset and rumble</td><td>Feedback loop (40 Hz)</td></tr>
+<tr><td>Soft clipper</td><td>Squashes loud peaks, adds warmth</td><td>Feedback on every setting except Bright digital; input gain</td></tr>
+<tr><td>Limiter</td><td>Turns the volume down when too loud</td><td>After the input, before and after the reverb</td></tr>
+<tr><td>Smoothstep</td><td>A fade with no corners</td><td>Grain envelopes and every cross-fade</td></tr>
+</tbody>
+</table></div>
+
+</article></main>
+<script src="assets/site.js"></script>
+<script src="assets/figures.js"></script>
+</body>
+</html>

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1. Sound as numbers · Beads, explained</title>
+<script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="01-sound-as-numbers">
+<svg class="defs" aria-hidden="true"><defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="d-head"/></marker>
+</defs></svg>
+<main><article>
+
+<p class="eyebrow">Chapter 1 · Effect basics</p>
+<h1>Sound as numbers</h1>
+<p class="lede">Before a computer can do anything to a sound, the sound has to become a list of numbers. This chapter is about that list, because everything Beads does is arithmetic on it.</p>
+
+<h2>Measuring a wave, very often</h2>
+
+<p>Sound is air pressure going up and down. A microphone, or a cable from another synthesizer module, turns that into a voltage going up and down. To get it into a computer, a chip measures that voltage at a steady rhythm and writes each measurement down. One measurement is called a <dfn>sample</dfn>.</p>
+
+<figure class="fig">
+<div data-fig="sampling"></div>
+<figcaption><b>Try it.</b> Lower the sample rate until the blue line stops following the grey one. Then lower the bit depth and watch the blue line turn into a staircase.</figcaption>
+</figure>
+
+<p>Two settings decide how faithful the list of numbers is.</p>
+
+<p><strong>Sample rate</strong> is how many measurements are taken per second. To capture a pitch at all, you need more than two samples per cycle of it. Below that, the samples describe a different, lower wave that was never in the room. That false wave is called <dfn>aliasing</dfn>. People hear up to roughly 20,000 cycles per second, which is why audio gear settles on rates such as 44,100 or 48,000 samples per second. "Per second" is written <dfn>Hz</dfn> (hertz), and a thousand of them kHz, so that last rate is 48 kHz, and a pitch of 440 cycles per second is 440 Hz.</p>
+
+<p><strong>Bit depth</strong> is how many different values each sample may take. With 16 bits there are 65,536 possible values, and the rounding is far too fine to hear. With 8 bits there are only 256, and the rounding becomes a gritty hiss that follows the sound around. That hiss is called <dfn>quantization noise</dfn>.</p>
+
+<div class="callout beads">
+<span class="label">In Beads</span>
+<p>The quality button switches between 48, 32 and 24 kHz, and between 16, 12 and 8 bits. Lower settings are not just "worse": fewer numbers per second, each taking less memory, means a longer recording fits in the same memory. <a href="05-recording-buffer.html">Chapter 5</a> has the details.</p>
+</div>
+
+<h2>The numbers themselves</h2>
+
+<p>Inside the program, each sample is a decimal number between -1 and +1. Zero is silence: the speaker cone at rest. +1 and -1 are the loudest the system can go in each direction. A stereo sound has two such numbers per moment, one for the left channel and one for the right.</p>
+
+<p>Because loudness spans an enormous range, it is usually talked about in <dfn>decibels</dfn> (dB) rather than as plain numbers. All you need to know here is this small table:</p>
+
+<div class="table-wrap"><table>
+<thead><tr><th>Decibels</th><th class="num">Sample values reach</th><th>Sounds like</th></tr></thead>
+<tbody>
+<tr><td>0 dB</td><td class="num">1.0</td><td>As loud as possible</td></tr>
+<tr><td>-6 dB</td><td class="num">0.5</td><td>A bit quieter</td></tr>
+<tr><td>-20 dB</td><td class="num">0.1</td><td>Clearly quiet</td></tr>
+<tr><td>-40 dB</td><td class="num">0.01</td><td>Very quiet, but easily audible</td></tr>
+</tbody>
+</table></div>
+
+<h2>An effect is arithmetic on samples</h2>
+
+<p>An audio effect receives one sample, does some sums, and hands back one sample. Then it does it again for the next one, 48,000 times a second. Making a sound louder is multiplying every sample by 2. Mixing two sounds is adding their samples. An echo is adding a sample from a moment ago. That is the whole trade.</p>
+
+<figure class="fig">
+<svg viewBox="0 0 720 150" role="img" aria-labelledby="fx-title">
+<title id="fx-title">A stream of samples goes into an effect and a changed stream of samples comes out; the samples are grouped into blocks of twelve</title>
+<path d="M24.0 62.0V62.0M31.0 62.0V49.3M38.0 62.0V38.4M45.0 62.0V30.9M52.0 62.0V28.0M59.0 62.0V30.1M66.0 62.0V36.7M73.0 62.0V47.1M80.0 62.0V59.6M87.0 62.0V72.5M94.0 62.0V83.9M101.0 62.0V92.0M108.0 62.0V95.8M115.0 62.0V94.7M122.0 62.0V88.8M129.0 62.0V79.0M136.0 62.0V66.7M143.0 62.0V53.8M150.0 62.0V42.0M157.0 62.0V33.2M164.0 62.0V28.5M171.0 62.0V28.7M178.0 62.0V33.8M185.0 62.0V43.0M192.0 62.0V54.9M199.0 62.0V67.9M206.0 62.0V80.0M213.0 62.0V89.5M220.0 62.0V95.0M227.0 62.0V95.7M234.0 62.0V91.4M241.0 62.0V82.9M248.0 62.0V71.4M255.0 62.0V58.4M262.0 62.0V46.0M269.0 62.0V36.0" class="d-line d-s1" stroke-width="3" stroke-linecap="round"/>
+<path d="M284 62 H318" class="d-line" marker-end="url(#arrow)"/>
+<rect x="322" y="36" width="96" height="52" rx="8" class="d-box"/>
+<text x="370" y="67" class="d-bold d-mid">effect</text>
+<path d="M418 62 H452" class="d-line" marker-end="url(#arrow)"/>
+<path d="M462.0 62.0V47.9M469.0 62.0V44.7M476.0 62.0V44.1M483.0 62.0V46.0M490.0 62.0V50.3M497.0 62.0V56.3M504.0 62.0V63.1M511.0 62.0V69.8M518.0 62.0V75.3M525.0 62.0V78.9M532.0 62.0V80.0M539.0 62.0V78.5M546.0 62.0V74.6M553.0 62.0V68.9M560.0 62.0V62.1M567.0 62.0V55.4M574.0 62.0V49.6M581.0 62.0V45.6M588.0 62.0V44.0M595.0 62.0V45.0M602.0 62.0V48.5M609.0 62.0V54.0M616.0 62.0V60.6M623.0 62.0V67.4M630.0 62.0V73.5M637.0 62.0V77.8M644.0 62.0V79.9M651.0 62.0V79.3M658.0 62.0V76.3M665.0 62.0V71.1M672.0 62.0V64.6M679.0 62.0V57.8M686.0 62.0V51.5M693.0 62.0V46.8M700.0 62.0V44.3M707.0 62.0V44.4" class="d-line d-s2" stroke-width="3" stroke-linecap="round"/>
+<text x="24" y="16" class="d-bold">samples in</text>
+<text x="462" y="16" class="d-bold">samples out</text>
+<path d="M22 108 H104 M22 104 V112 M104 104 V112" class="d-thin"/>
+<path d="M106 108 H188 M188 104 V112" class="d-thin"/>
+<path d="M190 108 H272 M272 104 V112" class="d-thin"/>
+<text x="24" y="130" class="d-small">one block: 12 samples, a quarter of a millisecond</text>
+</svg>
+<figcaption><b>One number in, one number out.</b> For speed, real hardware handles samples in small batches called blocks instead of strictly one at a time.</figcaption>
+</figure>
+
+<div class="callout beads">
+<span class="label">In Beads</span>
+<p>Blocks arrive 4,000 times a second, so a block is 12 samples at 48 kHz, 8 at 32 kHz and 6 at 24 kHz (<a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/beads.cc"><code>beads.cc</code></a>, <code>kBlockRate</code>). Knobs and control voltages (the signals other modules send to turn a knob for you) are read once per block. The audio arithmetic still happens for every single sample.</p>
+</div>
+
+<p>The Rust model in this repository skips blocks entirely to stay readable. Its central function takes one input sample and the current knob positions, and returns one sample each for left and right:</p>
+
+<pre class="code" data-src="rust/src/beads.rs (signature only)"><code>pub fn process(&amp;mut self, input: f32, knobs: &amp;Knobs) -&gt; (f32, f32)</code></pre>
+
+<p>The rest of this site is about what goes on inside that function.</p>
+
+<h2>What to remember</h2>
+
+<ul>
+<li>A digital sound is a list of samples: numbers between -1 and +1, measured at a steady rate.</li>
+<li>Sample rate limits the highest pitch. Bit depth limits how quiet the rounding noise is.</li>
+<li>Fewer samples per second and fewer bits per sample take less memory.</li>
+<li>An effect computes each output sample from input samples, using nothing more exotic than adding and multiplying.</li>
+</ul>
+
+</article></main>
+<script src="assets/site.js"></script>
+<script src="assets/figures.js"></script>
+</body>
+</html>

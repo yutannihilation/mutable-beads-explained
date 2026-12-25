@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>8. Controlled randomness · Beads, explained</title>
+<script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="08-randomization">
+<svg class="defs" aria-hidden="true"><defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="d-head"/></marker>
+</defs></svg>
+<main><article>
+
+<p class="eyebrow">Chapter 8 · Inside Beads</p>
+<h1>Controlled randomness</h1>
+<p class="lede">If every grain is identical, a granular texture sounds like a machine: a buzz, a stutter, a comb. Making each grain a little different is what turns it into something organic. Beads gives each of the four grain knobs its own small companion knob for exactly this.</p>
+
+<h2>The attenurandomizer</h2>
+
+<p>Under <span class="knob">TIME</span>, <span class="knob">SIZE</span>, <span class="knob">SHAPE</span> and <span class="knob">PITCH</span> sits a smaller knob. Mutable Instruments calls it an <dfn>attenurandomizer</dfn>, because it does two jobs depending on whether a cable is plugged into that parameter's control-voltage (CV) input.</p>
+
+<figure class="fig">
+<svg viewBox="0 0 720 210" role="img" aria-labelledby="ar-title">
+<title id="ar-title">What the attenurandomizer does in four cases: turned left or right, with or without a cable in the CV input</title>
+<text x="315" y="22" class="d-bold d-mid">turned counter-clockwise</text>
+<text x="565" y="22" class="d-bold d-mid">turned clockwise</text>
+<text x="20" y="72" class="d-bold">Nothing in the</text><text x="20" y="90" class="d-bold">CV input</text>
+<text x="20" y="152" class="d-bold">A cable in the</text><text x="20" y="170" class="d-bold">CV input</text>
+<rect x="190" y="36" width="250" height="74" rx="8" class="d-tint1"/>
+<text x="315" y="62" class="d-bold d-mid">Peaky randomness</text>
+<text x="315" y="82" class="d-small d-mid">most grains stay near the knob,</text><text x="315" y="98" class="d-small d-mid">a few land far away</text>
+<rect x="450" y="36" width="250" height="74" rx="8" class="d-tint1"/>
+<text x="575" y="62" class="d-bold d-mid">Even randomness</text>
+<text x="575" y="82" class="d-small d-mid">every value in range</text><text x="575" y="98" class="d-small d-mid">is equally likely</text>
+<rect x="190" y="118" width="250" height="74" rx="8" class="d-tint3"/>
+<text x="315" y="144" class="d-bold d-mid">CV sets the amount of randomness</text>
+<text x="315" y="164" class="d-small d-mid">more voltage, more scatter</text><text x="315" y="180" class="d-small d-mid">around the knob position</text>
+<rect x="450" y="118" width="250" height="74" rx="8" class="d-tint3"/>
+<text x="575" y="144" class="d-bold d-mid">CV moves the parameter</text>
+<text x="575" y="164" class="d-small d-mid">the small knob sets</text><text x="575" y="180" class="d-small d-mid">how strongly</text>
+</svg>
+<figcaption><b>One small knob, four behaviours.</b> At 12 o'clock it does nothing in every case.</figcaption>
+</figure>
+
+<p>The Rust model implements the top row, the case with nothing patched in.</p>
+
+<h2>Two flavours of random</h2>
+
+<p>Random is not one thing. Asking "how random?" has an obvious answer, the size of the spread. But "random in what way?" matters as much to the ear.</p>
+
+<figure class="fig">
+<div data-fig="spread"></div>
+<figcaption><b>Where grains land.</b> The dashed line is the main knob. The bars count how often each value comes up; their heights are compressed so that the low bars remain visible. Compare the same amount clockwise and counter-clockwise.</figcaption>
+</figure>
+
+<p><strong>Clockwise</strong>, every grain picks a completely random target somewhere in the parameter's range and moves part of the way there from the knob's position. How far it moves is the attenurandomizer's setting. All values within reach are equally likely, so the texture is evenly scattered.</p>
+
+<p><strong>Counter-clockwise</strong>, there is a second roll of the dice: how far each grain moves is <em>itself</em> random. Most grains barely move. A few go a long way. The result is a texture that mostly sits where you put it, with occasional surprises. The manual calls this distribution "peaky".</p>
+
+<pre class="code" data-src="rust/src/random.rs" data-item="pub fn attenurandomize("><code>/// Apply an attenurandomizer to a knob value.
+///
+/// `amount` is the small knob, from -1 (fully counter-clockwise) to +1
+/// (fully clockwise); 0 leaves `base` untouched.
+///
+/// * Clockwise: each grain lands anywhere, with every value equally likely.
+/// * Counter-clockwise: most grains stay near `base`, a few stray far away.
+///
+/// When `clamp` is true the parameter lives in 0..1 and `range` is 1. For
+/// PITCH, `clamp` is false and `range` is 24 semitones either way.
+pub fn attenurandomize(base: f32, amount: f32, range: f32, clamp: bool, rng: &amp;mut Rng) -&gt; f32 {
+    // How far to move from the knob position towards a random target.
+    let blend = if amount &gt; 0.0 {
+        amount
+    } else {
+        // A random amount of randomness: usually small, sometimes large.
+        (-3.0 * amount * rng.uniform()).min(1.0)
+    };
+    let offset_to_target = if clamp {
+        rng.uniform() * range - base
+    } else {
+        rng.bipolar() * range
+    };
+    let value = base + offset_to_target * blend;
+    if clamp { value.clamp(0.0, 1.0) } else { value }
+}</code></pre>
+
+<p>For <span class="knob">PITCH</span> the rule is slightly different, because pitch has no natural "whole range" to pick a target from. Each grain is simply offset by a random amount of up to 24 semitones in either direction, scaled the same two ways.</p>
+
+<div class="audio-grid">
+<div class="audio"><b>Pitch, even spread</b><span>PITCH attenurandomizer half-way clockwise: grains land anywhere within an octave of the original, up or down.</span><audio controls preload="metadata" src="audio/spread-pitch.wav"></audio></div>
+<div class="audio"><b>Pitch, peaky spread</b><span>The same amount counter-clockwise: most grains are close to the original pitch, a few are far off.</span><audio controls preload="metadata" src="audio/spread-pitch-peaky.wav"></audio></div>
+<div class="audio"><b>Time spread</b><span>TIME attenurandomizer clockwise: each grain is taken from a different moment of the last few seconds, so the tune is shuffled. It starts with a moment of silence, because at first there is nothing that far back to play.</span><audio controls preload="metadata" src="audio/spread-time.wav"></audio></div>
+</div>
+
+<div class="callout beads">
+<span class="label">In Beads</span>
+<p>All of this is the <code>RandomizedParameter</code> struct in <a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/randomized_parameter.h"><code>randomized_parameter.h</code></a>. With a cable patched and the knob counter-clockwise, the random values come from a bell-like distribution that the source calls <code>PseudoGaussian</code>, scaled by the incoming voltage.</p>
+</div>
+
+<h2>Randomness spreads the stereo image too</h2>
+
+<p>Listen to the examples above on headphones: the grains are scattered between left and right. Most of the examples in earlier chapters were dead centre. Beads does this automatically. It adds up how much randomness is in play, across all four attenurandomizers plus whether the seeding is random, and uses the total to set how wide grains are scattered in stereo. No randomness, no scatter.</p>
+
+<p>The width also grows with the number of grains sounding at once. A sparse texture stays fairly central, and a dense one fills the stereo field.</p>
+
+<pre class="code" data-src="rust/src/random.rs" data-item="pub fn random_pan("><code>/// A random stereo position around the centre (0.5). `spread` of 0 keeps
+/// every grain in the middle; larger values scatter them wider.
+pub fn random_pan(spread: f32, rng: &amp;mut Rng) -&gt; f32 {
+    let side = rng.uniform() - 0.5;
+    let width = (spread * rng.uniform()).min(1.0);
+    0.5 + side * width
+}</code></pre>
+
+<div class="callout beads">
+<span class="label">In Beads</span>
+<p>See <code>ComputeSpread</code> and <code>ComputeGrainAmplitudeAndPan</code> in <a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/granular_player.h"><code>granular_player.h</code></a>.</p>
+</div>
+
+<h2>A different kind of random in delay mode</h2>
+
+<p>When Beads is used as a delay (<a href="10-delay-mode.html">chapter 10</a>) there are no separate grains to randomise one by one. There the attenurandomizers for <span class="knob">TIME</span>, <span class="knob">SHAPE</span> and <span class="knob">PITCH</span> bring in slow, wandering changes instead: each one drifts smoothly from one random value to the next, like a very slow, unpredictable hand on the knob. The one for <span class="knob">SIZE</span> becomes a tone control.</p>
+
+<h2>What to remember</h2>
+
+<ul>
+<li>Each grain knob has an attenurandomizer. With no cable patched, it randomises that parameter per grain.</li>
+<li>Clockwise gives an even spread; counter-clockwise gives mostly small deviations with rare large ones.</li>
+<li>Any randomness also scatters grains across the stereo field, more widely the denser the texture.</li>
+</ul>
+
+</article></main>
+<script src="assets/site.js"></script>
+<script src="assets/figures.js"></script>
+</body>
+</html>
