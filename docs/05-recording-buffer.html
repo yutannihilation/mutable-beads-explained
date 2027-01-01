@@ -15,15 +15,15 @@
 
 <p class="eyebrow">Chapter 5 · Inside Beads</p>
 <h1>The recording buffer</h1>
-<p class="lede">Beads' "tape" is a delay line in a fixed block of memory. The quality button does not just make the sound better or worse: it decides how that block is carved up, and so how many seconds of sound it can hold.</p>
+<p class="lede">Beads' "tape" is a delay line in a fixed block of memory. The quality button trades audio fidelity for recording length by changing how that block is carved up.</p>
 
 <h2>One block of memory, four ways to fill it</h2>
 
-<p>The module sets aside 768 kilobytes for the recording. How many seconds fit depends on three things: how many samples are stored per second, how many bits each sample takes, and whether there is one channel or two.</p>
+<p>The module sets aside 768,000 bytes (768 decimal kilobytes) for the recording. How many seconds fit depends on three things: how many samples are stored per second, how many bits each sample takes, and whether there is one channel or two.</p>
 
 <div class="callout words">
 <span class="label">In plain words</span>
-<p>seconds = memory ÷ (samples per second × bits per sample × channels)</p>
+<p>seconds = memory (in bits) ÷ (samples per second × bits per sample × channels)</p>
 </div>
 
 <figure class="fig">
@@ -49,7 +49,7 @@
 
 <div class="callout beads">
 <span class="label">In Beads</span>
-<p>The table of rates is in <a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/processor.h"><code>processor.h</code></a>. There are four complete granular engines in the firmware, one per quality, each built for its own sample format. They all point at the same block of memory, and only one is in use at a time.</p>
+<p>The table of rates is in <a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/processor.h"><code>processor.h</code></a>. The hardware allocates 768 KiB across two STM32H7 RAM banks (512 KiB + 256 KiB in <a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/beads.cc"><code>beads.cc</code></a>) and uses 768,000 bytes for the audio loop—leaving the spare ~18 KB for wrap-around tails and the freeze tail—so that 48 kHz 16-bit stereo divides evenly into 4.0 seconds. There are four complete granular engines in the firmware, one per quality, each built for its own sample format; they all share that memory, and only one runs at a time.</p>
 </div>
 
 <h2>Storing a sample in 12 bits</h2>
@@ -122,6 +122,11 @@ pub fn store(x, quality){
 <p>The Sunny tape setting does exactly this. The converter chip keeps running at 48 kHz, so the dry signal stays bright; only the path into and out of the granular engine is reduced to 24 kHz and restored, using a 48-point filter designed for the job (<a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/sample_rate_conversion_filters.h"><code>sample_rate_conversion_filters.h</code></a>). For Cold digital and Scorched cassette the firmware takes a blunter route and slows the converter chip itself down to 32 or 24 kHz. A comment in the source notes that the chip gets hissy at 24 kHz, and that this is welcome.</p>
 </div>
 
+<div class="callout modern">
+<span class="label">In modern DSP</span>
+<p>Bit-packing 12-bit integers, companding to 8-bit mu-law, and changing the hardware codec's clock rate are solutions born of tight on-chip SRAM (~1 MB total on the STM32H7). On desktop machines or hardware with external RAM, recording buffers are almost always stored as uncompressed 32-bit floating-point arrays, and any lo-fi bit-depth reduction or resampling is applied as an independent software effect rather than built into the buffer format.</p>
+</div>
+
 <p>The Mimium model takes the blunt route for every setting: the whole program simply runs at the lower rate. That is chosen from outside, with a settings file: <code>--config examples/rate24000.toml</code>.</p>
 
 <div class="audio-grid">
@@ -135,7 +140,7 @@ pub fn store(x, quality){
 
 <h2>Freeze, and the seam it leaves</h2>
 
-<p><span class="knob">FREEZE</span> stops the write head. Nothing new is recorded, the buffer keeps what it has, and grains go on reading from it. With recording stopped, the buffer is no longer a window sliding over the present; it is a fixed loop you can explore.</p>
+<p><span class="knob">FREEZE</span> stops the write head. Nothing new is recorded, the buffer keeps what it has, and grains go on reading from it. With recording stopped, the buffer becomes a fixed loop you can scan through freely.</p>
 
 <div class="audio"><b>Freeze</b><span>Three seconds of the test sound, then FREEZE. From there on, grains pick random spots in what was recorded, while new notes keep arriving at the input and are ignored.</span><audio controls preload="metadata" src="audio/freeze.mp3"></audio></div>
 
@@ -160,9 +165,9 @@ pub fn store(x, quality){
 <figcaption><b>Hiding the seam.</b> The small ticks above and below each strip mark where the write head sat during the freeze.</figcaption>
 </figure>
 
-<p>Beads' trick is neat. At the moment you press <span class="knob">FREEZE</span>, it keeps listening for another 256 samples and puts them aside. Those are the samples that <em>would</em> have come next on the tape. When you release, it starts writing from that saved tail, which continues the old sound perfectly, and cross-fades over 256 samples into the live input.</p>
+<p>To avoid that click, Beads keeps listening for another 256 samples right after you press <span class="knob">FREEZE</span> and saves them aside—the samples that <em>would</em> have come next on the tape. When you release <span class="knob">FREEZE</span>, it resumes writing from that saved tail, continuing the old wave seamlessly while cross-fading over 256 samples into the live input.</p>
 
-<p>The Mimium model gets there by another road, because Mimium's <code>delay</code> cannot be told to stop recording. Instead, a frozen tape records <em>itself</em>: whatever is about to fall off the far end goes back in at the front. The tape goes round and round as a loop, and nothing new gets in. The same 256-sample cross-fade hides both seams, the one made by pressing <span class="knob">FREEZE</span> and the one made by releasing it. (The loop keeps going for another 256 samples after the release, to let the grains adjust.)</p>
+<p>Mimium's built-in <code>delay</code> cannot pause writing, so the model freezes the tape differently: while frozen, it feeds whatever is about to fall off the far end of the buffer back into the front. The tape goes round and round as a loop and nothing new gets in. The same 256-sample cross-fade hides both seams, when pressing <span class="knob">FREEZE</span> and when releasing it. (The loop keeps going for another 256 samples after the release so the grains can adjust.)</p>
 
 <pre class="code" data-src="examples/tape.mmm" data-item="pub fn record("><code>// What goes onto the tape: the input or, while the tape is looping, whatever
 // is about to fall off the far end. The tape then goes round and round, and

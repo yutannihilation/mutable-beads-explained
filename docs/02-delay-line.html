@@ -34,12 +34,12 @@
 
 <div class="callout beads">
 <span class="label">In Beads</span>
-<p>The recording buffer is a delay line of this kind (<a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/delay_line.h"><code>delay_line.h</code></a>). Two details are neat. The firmware writes backwards through memory, so that "position plus delay" is always an older sample and no subtraction is needed. And it keeps a copy of the first four samples just past the end of the buffer, so that reading four neighbours in a row never has to check for the wrap-around.</p>
+<p>The recording buffer is a delay line of this kind (<a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/delay_line.h"><code>delay_line.h</code></a>). The firmware writes backwards through memory, so that "position plus delay" is always an older sample and no subtraction is needed. It also keeps a copy of the first four samples just past the end of the buffer, so reading four neighbours in a row never has to check for wrap-around.</p>
 </div>
 
 <h2>Echo: feeding the output back in</h2>
 
-<p>Read from the delay line and you hear the sound once more, later. To get <em>repeating</em> echoes, mix what you read back into what you write. Each trip round the loop, the sound is multiplied by a number below 1, the <dfn>feedback</dfn>, so every repeat is quieter than the last.</p>
+<p>Mix a delayed copy back with the original and you hear a single echo. To get <em>repeating</em> echoes, feed what you read back into what you write. On each trip round the loop, the signal is multiplied by a number below 1—the <dfn>feedback</dfn>—so every repeat is quieter than the last.</p>
 
 <p>In code, this is what gets written on each sample. <code>self</code> is the last thing that was written, so <code>ago(self, time - 1)</code> reaches <code>time</code> samples back along the same tape:</p>
 
@@ -68,7 +68,7 @@ pub fn echo(input, time, feedback){
 <path d="M84 54 V20 H590 V46" class="d-dash" marker-end="url(#arrow)"/>
 <text x="330" y="13" class="d-small d-mid">the original, mixed in at the output</text>
 </svg>
-<figcaption><b>An echo effect.</b> The orange path is the loop. With feedback at 0.5, each repeat is half as loud as the one before.</figcaption>
+<figcaption><b>An echo effect.</b> The orange path is the loop. With feedback at 0.5, the first repeat matches the original and each repeat after it is half as loud as the one before.</figcaption>
 </figure>
 
 <figure class="fig">
@@ -87,7 +87,7 @@ pub fn echo(input, time, feedback){
 
 <div class="audio"><b>Comb filter</b><span>The same echo, with a 4 ms delay and 90% feedback. Listen for the metallic ring at 250 Hz.</span><audio controls preload="metadata" src="audio/comb.mp3"></audio></div>
 
-<p>The plucked test sound used all over this site is made exactly that way: a burst of noise circulating in a very short delay line, losing a little treble on each trip. The treble is lost by taking the average of each echo and the one before it, which is the <code>echo + mem(echo)</code> in the last line.</p>
+<p>The plucked test sound used throughout this site is made that way: a burst of noise circulates in a very short delay line, losing a little treble on each trip. The treble loss comes from averaging each delayed sample with the sample immediately before it—the <code>0.5 * (echo + mem(echo))</code> in the last line—which smooths out rapid changes.</p>
 
 <pre class="code" data-src="examples/pluck.mmm" data-item="fn vibrate("><code>// A plucked string is itself a delay line: a burst of noise goes round and
 // round a short loop, losing a little treble on each trip. The pitch is one
@@ -137,12 +137,17 @@ pub fn hermite(xm1, x0, x1, x2, t){
 
 <div class="callout beads">
 <span class="label">In Beads</span>
-<p>Read positions are stored as whole numbers in which the lowest 10 bits are the fraction, so a position can be specified to 1/1024 of a sample without any floating-point conversion (<a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/delay_grain.h"><code>delay_grain.h</code></a>). The Mimium model uses ordinary 64-bit decimal numbers instead.</p>
+<p>Read positions are stored as integers whose lowest 10 bits hold the fraction, specifying positions to 1/1024 of a sample without floating-point conversions (<a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/delay_grain.h"><code>delay_grain.h</code></a>). The Mimium model uses ordinary 64-bit floating-point numbers instead.</p>
+</div>
+
+<div class="callout modern">
+<span class="label">In modern DSP</span>
+<p>On desktop CPUs with fast floating-point and SIMD units, read positions are normally kept in <code>float</code> or <code>double</code> rather than fixed-point integers. Four-point Hermite (Catmull-Rom) interpolation is still a popular workhorse for real-time audio, though when cleaner varispeed playback with less high-frequency roll-off or aliasing is needed, higher-order Lagrange, B-spline, or windowed-sinc (polyphase) interpolation is commonly used instead.</p>
 </div>
 
 <h2>A moving read head changes the pitch</h2>
 
-<p>Here is the idea that makes granular processing possible. The write head advances one sample per sample. If a read head advances at the same pace, it stays the same distance behind and plays the sound as it was. But if the read head moves <em>faster</em>, it reads the recorded wave in less time than it took to record. The wave's cycles go by quicker, so the pitch goes up. If it moves slower, the pitch goes down.</p>
+<p>The write head advances by one slot on every audio sample. If a read head advances at the same pace, it stays a fixed distance behind and plays the sound as it was recorded. If it moves <em>faster</em>, it reads the recorded wave in less time than it took to record—so the wave's cycles go by quicker and the pitch rises. If it moves slower, the pitch drops.</p>
 
 <p>Musicians count pitch in octaves and semitones. One <dfn>octave</dfn> up is double the frequency. An octave is divided into twelve equal steps called <dfn>semitones</dfn>, the distance between neighbouring keys on a piano.</p>
 

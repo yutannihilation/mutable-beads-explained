@@ -48,7 +48,7 @@
 
 <h2>Two flavours of random</h2>
 
-<p>Random is not one thing. Asking "how random?" has an obvious answer, the size of the spread. But "random in what way?" matters as much to the ear.</p>
+<p>The width of a random spread is only half the story; its shape—how values are distributed within that range—matters just as much to the ear.</p>
 
 <figure class="fig">
 <div data-fig="spread"></div>
@@ -84,7 +84,12 @@ pub fn attenurandomize(base, amount, target, dice){
 
 <div class="callout beads">
 <span class="label">In Beads</span>
-<p>All of this is the <code>RandomizedParameter</code> struct in <a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/randomized_parameter.h"><code>randomized_parameter.h</code></a>. With a cable patched and the knob counter-clockwise, the random values come from a bell-like distribution that the source calls <code>PseudoGaussian</code>, scaled by the incoming voltage.</p>
+<p>All of this is the <code>RandomizedParameter</code> struct in <a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/randomized_parameter.h"><code>randomized_parameter.h</code></a>. With a cable patched and the knob counter-clockwise, the random values come from a bell-like cubic curve that the source calls <code>PseudoGaussian</code>, scaled by the incoming voltage.</p>
+</div>
+
+<div class="callout modern">
+<span class="label">In modern DSP</span>
+<p>Beads approximates a bell curve with a single cubic polynomial (<code>4u³ - 6u² + 4u - 1</code>) to avoid expensive transcendental functions on a microcontroller. When a true normal distribution is needed in desktop software, standard choices are the <strong>Box-Muller</strong> or <strong>Ziggurat</strong> algorithms (or summing 3–4 uniform draws—the Irwin-Hall distribution—for a fast bell-shaped approximation), backed by modern PRNGs such as <strong>PCG</strong> or <strong>xoshiro</strong> rather than classic Lehmer/LCG generators like the one in <code>basics.mmm</code>.</p>
 </div>
 
 <h2>Randomness spreads the stereo image too</h2>
@@ -108,7 +113,7 @@ pub fn random_pan(spread, dice, dice2){
 
 <h2>A different kind of random in delay mode</h2>
 
-<p>When Beads is used as a delay (<a href="10-delay-mode.html">chapter 10</a>) there are no separate grains to randomise one by one. There the attenurandomizers for <span class="knob">TIME</span>, <span class="knob">SHAPE</span> and <span class="knob">PITCH</span> bring in slow, wandering changes instead: each one drifts smoothly from one random value to the next, like a very slow, unpredictable hand on the knob. The one for <span class="knob">SIZE</span> becomes a tone control.</p>
+<p>When Beads is used as a delay (<a href="10-delay-mode.html">chapter 10</a>) there are no separate grains to randomise one by one. There the attenurandomizers for <span class="knob">TIME</span>, <span class="knob">SHAPE</span> and <span class="knob">PITCH</span> introduce wandering smoothstep random walks instead—drifting slowly when turned counter-clockwise and much faster when turned clockwise—like an unpredictable hand on the knob. The one for <span class="knob">SIZE</span> becomes a tone control.</p>
 
 <h2>What to remember</h2>
 

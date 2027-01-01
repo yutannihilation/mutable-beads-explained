@@ -44,11 +44,11 @@
 <figcaption><b>Slice times envelope.</b> Sample by sample, the recorded value is multiplied by the envelope's value at that moment.</figcaption>
 </figure>
 
-<p>The envelope is not decoration. A slice cut straight out of a recording almost never starts or ends at zero, so playing it raw would begin and end with a jump, and a jump is a click. Hundreds of grains per second would mean hundreds of clicks per second. The envelope guarantees every grain enters and leaves silently.</p>
+<p>The envelope is essential: a slice cut straight out of a recording almost never starts or ends at zero, so playing it raw would begin and end with a sudden step—and a step is a click. Hundreds of grains per second would mean hundreds of clicks per second. Multiplying by the envelope ensures every grain enters and leaves silently.</p>
 
 <h2>Many grains make a texture</h2>
 
-<p>One grain is a blip. The magic happens when grains overlap. Add them together, as they come, and the individual blips blur into a continuous sound, called a <dfn>cloud</dfn> or a texture.</p>
+<p>A single grain sounds like a short blip. When many grains overlap and are summed together, those blips merge into a continuous sound, called a <dfn>cloud</dfn> or texture.</p>
 
 <figure class="fig">
 <div data-fig="grains"></div>
@@ -57,7 +57,7 @@
 
 <p>Adding the grains up is as simple as it sounds. Each grain reports what it plays for this sample, and the results are summed.</p>
 
-<p>The code for it looks stranger than it is. Nobody wants to type 32 nearly identical lines, so this function types them. It is a <dfn>macro</dfn>: it runs once, before there is any sound, and what it produces is more code. The pieces after a backtick are that code, and a dollar sign marks a gap to be filled in.</p>
+<p>Writing out 32 separate grain calls by hand would be tedious, so the model uses a <dfn>macro</dfn> to generate them once at compile time, before any audio runs. Pieces after a backtick are generated code, and a dollar sign marks a slot to be filled in:</p>
 
 <pre class="code" data-src="examples/cloud.mmm" data-item="fn grains("><code>// Writes out `n` grains and adds them up. This runs once, before any sound
 // is made: it is the same as typing add(grain(...), add(grain(...), ...)).

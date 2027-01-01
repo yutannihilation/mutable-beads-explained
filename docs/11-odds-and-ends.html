@@ -19,7 +19,7 @@
 
 <h2>With nothing plugged in, it becomes a synthesizer</h2>
 
-<p>If both audio inputs stay empty for ten seconds, Beads stops waiting and starts making sound by itself. The grain machinery from chapters 6 to 8 keeps running unchanged. Only the thing the grains read from is swapped: instead of the recording buffer, they read from a library of short, single-cycle waveforms borrowed from another Mutable Instruments module, Plaits.</p>
+<p>If both audio inputs stay empty (and the output has fallen quiet) for ten seconds, Beads stops waiting and starts making sound by itself. The grain machinery from chapters 6 to 8 keeps running unchanged. Only the source the grains read from is swapped: instead of the recording buffer, they read from a library of short, single-cycle waveforms borrowed from another Mutable Instruments module, Plaits.</p>
 
 <figure class="fig">
 <svg viewBox="0 0 770 200" role="img" aria-labelledby="wt-title">
@@ -47,11 +47,16 @@
 <figcaption><b>Same engine, different source.</b> In synth mode a grain is a short burst of an oscillator instead of a short burst of recorded sound.</figcaption>
 </figure>
 
-<p>Some knobs change meaning to suit. <span class="knob">TIME</span> no longer picks a moment in a recording; it picks which waveform to play, gliding between neighbours. <span class="knob">FEEDBACK</span> chooses a bank of waveforms (the manual says there are eight; the source code defines twelve). <span class="knob">DRY/WET</span> blends a plain, continuous oscillator with the granulated version. The quality button sets how coarsely the output is rounded.</p>
+<p>Some knobs change meaning to suit. <span class="knob">TIME</span> picks which waveform to play, gliding between neighbours. <span class="knob">FEEDBACK</span> chooses a bank of waveforms (the manual says there are eight; the source code defines twelve). <span class="knob">DRY/WET</span> blends a plain, continuous oscillator with the granulated version. The quality button sets how coarsely the output is rounded.</p>
 
 <div class="callout beads">
 <span class="label">In Beads</span>
-<p>See <a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/synth.cc"><code>synth.cc</code></a> and <a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/wavetable_grain.h"><code>wavetable_grain.h</code></a>. One detail is clever. The waveforms are not stored as they sound. Each is stored as its running total, which is a much smoother curve, and the grain takes the difference between successive readings to get the original back. Reading a smooth curve at an arbitrary speed produces fewer false pitches than reading a jagged one, so this cuts down aliasing when the waveforms are played high.</p>
+<p>See <a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/synth.cc"><code>synth.cc</code></a> and <a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/wavetable_grain.h"><code>wavetable_grain.h</code></a>. Rather than storing raw waveforms, Beads stores each wave's running sum (its integral), which is a smoother curve, and differentiates successive readings (followed by two light one-pole low-pass filters) to recover the original shape. Reading a smoother curve at arbitrary speeds produces fewer false pitches than reading a jagged one, cutting down aliasing at high notes.</p>
+</div>
+
+<div class="callout modern">
+<span class="label">In modern DSP</span>
+<p>Desktop wavetable synthesizers—where flash and RAM are plentiful—more commonly prevent aliasing with <strong>mipmapped (band-limited) wavetables</strong>: precomputing several copies of each waveform (typically one per octave) with harmonics above the Nyquist limit removed via FFT, and cross-fading between tables as pitch rises. Differentiated integrated tables trade a tiny bit of high-end roll-off for a dramatic reduction in memory use.</p>
 </div>
 
 <h2>Setting the input level automatically</h2>
@@ -71,6 +76,11 @@
 
 <p>Grain parameters do not need this, since they are only read at the moment a grain starts.</p>
 
+<div class="callout modern">
+<span class="label">In modern DSP</span>
+<p>Stepping linearly across a block works well on Beads because every block is a fixed quarter of a millisecond. In desktop audio plugins (VST, AU, CLAP), where the host can send anywhere from 32 to 2048+ samples per block, tying ramp duration to block length would make knob response depend on the user's buffer size. Plugins instead smooth parameters over a fixed time in milliseconds using a one-pole filter or a sample-counted ramp.</p>
+</div>
+
 <h2>Triggers arrive slightly late, on purpose</h2>
 
 <p>The signal at the <span class="knob">SEED</span> input is delayed by 2.5 milliseconds before the module acts on it. The source does not say why, but the usual reason for this in sequenced music is that a trigger and the control voltages that go with it are sent at the same instant, and the voltages take a moment to be read and smoothed. Waiting briefly means the grain is born with the new pitch or position, not the previous one.</p>
@@ -84,9 +94,9 @@
 <p><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/background_buffer_backup.cc"><code>background_buffer_backup.cc</code></a>, and the start-up check at the end of <code>Init</code> in <a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/beads.cc"><code>beads.cc</code></a>.</p>
 </div>
 
-<h2>A trigger output hiding in the right channel</h2>
+<h2>A gate output hiding in the right channel</h2>
 
-<p>A setting turns the right audio output into a trigger output that pulses each time a grain is seeded, while the left output carries the average of both channels. It lets other modules react to Beads' grains, for example to flash a light or fire an envelope in time with them.</p>
+<p>A setting turns the right audio output into a gate/trigger output that pulses each time a grain is seeded, while the left output carries the average of both channels. It lets other modules react to Beads' grains, for example to flash a light or fire an envelope in time with them.</p>
 
 </article></main>
 <script src="assets/site.js"></script>

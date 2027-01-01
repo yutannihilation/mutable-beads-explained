@@ -15,7 +15,7 @@
 
 <p class="eyebrow">Chapter 9 · Inside Beads</p>
 <h1>Feedback and character</h1>
-<p class="lede">The grains are only the middle of the machine. What happens before them and after them, and above all what happens when their output is recorded again, is where each quality setting gets its personality.</p>
+<p class="lede">The granular engine sits in the middle of a larger signal chain. What happens around it—especially when its output is fed back and recorded again—is what gives each quality setting its distinct character.</p>
 
 <h2>The whole signal path</h2>
 
@@ -126,7 +126,7 @@ pub fn beads(input, time=0, size=0.6, shape=0.66, pitch=0,
 
 <h3>Why the loop does not explode</h3>
 
-<p>Anything in a loop that comes back louder than it left will grow without limit. In Beads the feedback knob can deliberately ask for that: at full feedback, the signal returning to the input is multiplied by up to 3. What stops it is the limiter from chapter 3, placed right where input and feedback meet. However hard the loop pushes, the limiter turns the sum down so that it stays just under full scale. The sound sustains instead of blowing up.</p>
+<p>Anything in a loop that comes back louder than it left will grow without limit. In Beads the feedback knob can deliberately ask for that: in grain mode, at full feedback, the signal returning to the input is multiplied by up to 3 (or up to 1.5 in delay mode). What stops it from running away is the limiter from chapter 3, placed right where input and feedback meet. However hard the loop pushes, the limiter turns the sum down to keep it just under full scale, so the sound sustains instead of blowing up.</p>
 
 <pre class="code" data-src="examples/beads.mmm" data-item="fn mix_in_feedback("><code>// Mix the previous output back into the input, and keep the sum under
 // control. How that is done is what gives each quality setting its
@@ -219,6 +219,11 @@ pub fn wow_and_flutter(left, right){
 <div data-fig="drywet"></div>
 <figcaption><b>The dry/wet law.</b> The wet side is also given twice the gain of the dry side, presumably because overlapping, enveloped grains are quieter than the sound they were cut from.</figcaption>
 </figure>
+
+<div class="callout modern">
+<span class="label">In modern DSP</span>
+<p>As with grain panning in chapter 6, Beads's quadratic dry/wet curves are a cheap approximation to an <strong>equal-power cross-fade</strong> (<code>cos(π/2 × mix)</code> and <code>sin(π/2 × mix)</code>), combined with a +6 dB make-up gain on the wet path.</p>
+</div>
 
 <h2>The reverb</h2>
 
@@ -336,7 +341,12 @@ pub fn wash(left, right, amount){
 
 <div class="callout beads">
 <span class="label">In Beads</span>
-<p><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/fx/reverb.h"><code>reverb.h</code></a> names its structure in a comment: the Griesinger topology described in Jon Dattorro's 1997 paper (see <a href="14-references.html">further reading</a>). The delay times in the Mimium model are the firmware's. The firmware additionally sways three of them very slowly, which blurs the tail further and removes any metallic ring; the Mimium model leaves that out. Because the lengths are fixed in samples, the same reverb lasts twice as long in seconds when the module runs at 24 kHz.</p>
+<p><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/fx/reverb.h"><code>reverb.h</code></a> names its structure in a comment: the Griesinger topology described in Jon Dattorro's 1997 paper (see <a href="14-references.html">further reading</a>). The delay times in the Mimium model are the firmware's. The firmware additionally sways three of them very slowly, which blurs the tail further and removes any metallic ring; the Mimium model leaves that out. Because the delay lengths are fixed in samples and the reverb runs at the converter chip's sample rate, its tail stretches in seconds whenever the chip slows down: 1.5× longer on Cold digital (32 kHz) and 2× longer on Scorched cassette (24 kHz). On Sunny tape the converter stays at 48 kHz, so the reverb lengths stay at their 48 kHz values.</p>
+</div>
+
+<div class="callout modern">
+<span class="label">In modern DSP</span>
+<p>The Dattorro figure-8 tank is prized on microcontrollers because it delivers a lush tail from just 64 KB of 16-bit delay RAM and modest CPU. Modern desktop reverb plugins more commonly use <strong>Feedback Delay Networks (FDNs)</strong>—8 to 16 delay lines cross-coupled through an orthogonal mixing matrix (such as Hadamard or Householder) with frequency-dependent damping filters—or <strong>partitioned convolution</strong> using recorded impulse responses. They also scale delay lengths by the sample rate so the room size does not change between 44.1, 48 and 96 kHz.</p>
 </div>
 
 <h2>What to remember</h2>

@@ -249,6 +249,8 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .callout.beads { border-left-color: var(--accent); }
 .callout.beads .label { color: var(--accent); }
 .callout.words { border-left-color: var(--s4); }
+.callout.modern { border-left-color: var(--s1); }
+.callout.modern .label { color: var(--s1); }
 
 /* ---------- Figures ---------- */
 

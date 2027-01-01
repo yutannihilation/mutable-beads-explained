@@ -39,7 +39,7 @@
 <figcaption><b>Seeds on a timeline.</b> Each line is the start of one grain. Go left from 0.5 for a steady pulse, right for a random scatter. Press the button to draw a different random scatter at the same setting.</figcaption>
 </figure>
 
-<p>The scale is exponential again, like <span class="knob">SIZE</span>: every sixteenth of the knob's travel doubles the rate. At the far left the rate reaches 130.8 grains per second. That is no accident. It is the frequency of the note C3, and at that rate the stream of grains is itself heard as a note.</p>
+<p>The scale is exponential again, like <span class="knob">SIZE</span>: every sixteenth of the knob's travel doubles the rate. At the far left the rate reaches 130.8 grains per second—the frequency of the note C3—fast enough that the stream of grains fuses into a pitched note.</p>
 
 <pre class="code" data-src="examples/seeder.mmm" data-item="pub fn rate("><code>// The seeding rate in Hz for a DENSITY knob position. 0 means no grains:
 // that is the dead zone around 12 o'clock.
@@ -148,7 +148,7 @@ fn log_one_minus(x){
 <figcaption><b>Finding the true moment.</b> The phase is only checked once per sample, so the crossing is noticed late. The leftover tells exactly how late.</figcaption>
 </figure>
 
-<p>The fix is to notice that the ramp knows more than a yes or no. When it wraps, the amount left over says how long ago the true crossing happened, as a fraction of a sample. That fraction travels with the seed. The grain then starts as if it had been born at that exact moment: its replay position and its envelope are both nudged forward by the fraction.</p>
+<p>The ramp already holds the information needed to fix this. When it wraps past 1, the leftover overshoot tells you how long ago the true crossing happened, as a fraction of a sample. That fraction travels with the seed, and the grain starts as if it had been born at that exact instant: both its replay position and its envelope are nudged forward by the fraction.</p>
 
 <p>The effect is measurable. Running the Mimium model's seeder at C3 for ten seconds, the gaps between true start times differ from 366.94 samples by far less than a millionth of a sample. Rounded to whole samples, they would differ by up to 0.94.</p>
 
@@ -171,16 +171,16 @@ fn log_one_minus(x){
 <g>
 <text x="20" y="52" class="d-small">next to be reused</text>
 <rect x="170" y="38" width="60" height="18" rx="3" class="d-tint2"/><path d="M170 38 L230 56" class="d-line d-s2"/>
-<text x="240" y="52" class="d-small">fade out within 5 ms, or sooner if the next grain is due sooner</text>
+<text x="240" y="52" class="d-small">fade out within 5 ms</text>
 <text x="20" y="80" class="d-small">then this one</text>
 <rect x="170" y="66" width="90" height="18" rx="3" class="d-tint2"/><path d="M170 66 L230 84" class="d-line d-s2"/>
 <text x="270" y="80" class="d-small">fade out within 5 ms</text>
 <text x="20" y="108" class="d-small">third in line</text>
 <rect x="170" y="94" width="140" height="18" rx="3" class="d-tint4"/><path d="M170 94 L280 112" class="d-line d-s4"/>
-<text x="320" y="108" class="d-small">fade out within one grain interval</text>
+<text x="320" y="108" class="d-small">fade out within one grain interval (capped at 100 ms)</text>
 <text x="20" y="136" class="d-small">fourth in line</text>
 <rect x="170" y="122" width="200" height="18" rx="3" class="d-tint4"/><path d="M170 122 L330 140" class="d-line d-s4"/>
-<text x="380" y="136" class="d-small">fade out within 100 ms</text>
+<text x="380" y="136" class="d-small">fade out within 100 ms (or one interval if longer)</text>
 <text x="20" y="164" class="d-small">all the others</text>
 <rect x="170" y="150" width="270" height="18" rx="3" class="d-tint1"/>
 <rect x="170" y="176" width="350" height="18" rx="3" class="d-tint1"/>
@@ -204,13 +204,18 @@ fn leaving(born, leave, samples){
 
 <div class="callout beads">
 <span class="label">In Beads</span>
-<p>This is <code>SortGrainList</code> in <a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/granular_player.h"><code>granular_player.h</code></a>, and the extra fade is <a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/voice_stealing_envelope.h"><code>voice_stealing_envelope.h</code></a>. The firmware has a second strategy for when grains arrive less than 25 ms apart: it skips the sorting and simply rotates through the slots in order. At that pace it assumes that the grain first in line is done, or close to it.</p>
-<p>The model always rotates. The price is that with grains of very different lengths, it can cut a long one short while another slot is free. In one respect it is more careful than the firmware: its seeder says when the next grain is due, which is accurate as long as DENSITY is not being turned, where the firmware goes by the gap since the previous one.</p>
+<p>This is <code>SortGrainList</code> in <a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/granular_player.h"><code>granular_player.h</code></a>, and the extra fade is <a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/voice_stealing_envelope.h"><code>voice_stealing_envelope.h</code></a>. The firmware has a second strategy when grains arrive less than 25 ms apart: it skips sorting, rotates through the slots in order, and fades the next slot out within the grain interval (or 5 ms if faster). At that pace it assumes the oldest slot is done, or nearly so.</p>
+<p>The model always rotates. The price is that with grains of very different lengths, it can cut a long one short while another slot is free. In one respect it is more careful than the firmware: its seeder knows when the next grain is due (as long as DENSITY stays steady), whereas the firmware estimates from the gap since the previous one.</p>
+</div>
+
+<div class="callout modern">
+<span class="label">In modern DSP</span>
+<p>Pre-emptively fading out future victims ahead of time is unusually careful for an embedded voice allocator. Another common pattern in desktop synthesizers and granular engines is to over-provision the pool with a few extra "dying" slots: when the voice limit is hit, the evicted grain finishes a short fade-out in a spare slot while the newly triggered grain starts immediately.</p>
 </div>
 
 <h3>Keeping the loudness even</h3>
 
-<p>Thirty overlapping grains are louder than one. To compensate, each new grain's volume is divided by the square root of the number of grains sounding at that moment. Why the square root and not the number itself? Unrelated sounds do not add up neatly: their peaks rarely coincide. Four unrelated sounds of equal level are about twice as loud as one, not four times. Dividing by the square root cancels that out.</p>
+<p>Thirty overlapping grains add up to a much stronger signal than one. To compensate, each new grain's gain is divided by the square root of the number of grains sounding at that moment. Unrelated waveforms rarely line up peak-for-peak: summing four uncorrelated signals of equal level produces roughly twice the amplitude (+6 dB), not four times. Dividing by the square root keeps the average level steady as density changes.</p>
 
 <h2>What to remember</h2>
 

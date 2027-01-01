@@ -19,7 +19,7 @@
 
 <h2>The smoother: a one-pole low-pass filter</h2>
 
-<p>A <dfn>low-pass filter</dfn> lets slow changes through and holds fast changes back. For sound, fast changes are treble, so a low-pass filter makes things duller. The simplest one there is works like this: keep a running value, and on every sample move it a fixed fraction of the way towards the input.</p>
+<p>A <dfn>low-pass filter</dfn> lets slow changes through and holds fast changes back. In audio, fast changes are treble, so a low-pass filter makes a sound duller. The simplest version keeps a running value and, on each sample, moves it a fixed fraction of the way towards the current input.</p>
 
 <figure class="fig">
 <div data-fig="onepole"></div>
@@ -44,7 +44,7 @@ pub fn one_pole(input, amount){
 <li>It smooths knob movements, so turning a knob does not produce a string of tiny jumps in the sound (known as <dfn>zipper noise</dfn>).</li>
 </ul>
 
-<p>Turn it upside down and you get the opposite filter. Whatever the smoother keeps is the slow part of the signal; subtract that from the input and only the fast part is left. That is a <dfn>high-pass filter</dfn>. Beads uses one to remove any constant offset from the feedback loop, since an offset going round a loop would build up.</p>
+<p>Subtracting the smoother's output from the input gives the opposite filter: removing the slow-moving part leaves only the fast changes. That is a <dfn>high-pass filter</dfn>. The Mimium model uses one to remove any constant offset ("DC") from the feedback loop, since an offset circulating round a loop would build up and eat into headroom.</p>
 
 <pre class="code" data-src="examples/basics.mmm" data-item="pub fn dc_block("><code>// Removes a constant offset ("DC") from a signal: low-pass it to find the
 // slow-moving part, then subtract that part.
@@ -52,11 +52,21 @@ pub fn dc_block(input, cutoff_hz){
     input - one_pole(input, 2 * PI() * cutoff_hz / samplerate)
 }</code></pre>
 
+<div class="callout beads">
+<span class="label">In Beads</span>
+<p>Rather than subtracting a one-pole smoother, Beads uses a two-pole state-variable high-pass filter (<code>stmlib::Svf</code>) set to 40 Hz to block DC and low-frequency rumble in the feedback loop (<a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/granular_processor.h"><code>granular_processor.h</code></a>).</p>
+</div>
+
+<div class="callout modern">
+<span class="label">In modern DSP</span>
+<p>The formula <code>2 * pi * cutoff / samplerate</code> for a one-pole coefficient is a small-angle approximation that only holds well when the cutoff is far below the sample rate; the exact matched-Z coefficient is <code>1 - exp(-2 * pi * cutoff / samplerate)</code>. For a dedicated one-pole DC blocker, audio code more commonly uses the leaky differentiator <code>y[n] = x[n] - x[n-1] + R * y[n-1]</code> (with <code>R</code> around 0.995 at 48 kHz), or a second-order biquad or state-variable high-pass filter like Beads does.</p>
+</div>
+
 <h2>The soft clipper</h2>
 
 <p>Samples must stay between -1 and +1. When arithmetic pushes them beyond, something has to give. The crude answer is to cut the value off at the limit, which is <dfn>hard clipping</dfn>. It turns smooth peaks into flat tops with sharp corners, and sharp corners are harsh buzz.</p>
 
-<p><dfn>Soft clipping</dfn> bends the signal towards the limit gradually instead. Quiet sounds pass almost unchanged, loud ones get squashed, and there are no corners. This is roughly what magnetic tape and valve amplifiers do, and it is why overdriving them sounds warm instead of broken. The effect is also called <dfn>saturation</dfn>.</p>
+<p><dfn>Soft clipping</dfn> bends the signal towards the limit gradually instead. Quiet sounds pass almost unchanged, loud ones get squashed, and there are no sharp corners. This is roughly what magnetic tape and valve amplifiers do, and it is why overdriving them sounds warm instead of harsh. The effect is also called <dfn>saturation</dfn>.</p>
 
 <figure class="fig">
 <div data-fig="softclip"></div>
@@ -72,7 +82,12 @@ pub fn soft_clip(x){
 
 <div class="callout beads">
 <span class="label">In Beads</span>
-<p>This exact curve is <code>SoftClip</code> in the shared library <a href="https://github.com/pichenettes/stmlib/blob/d18def8/dsp/dsp.h"><code>stmlib/dsp/dsp.h</code></a>. Three of the four quality settings push the feedback loop through it, gently at 12 bits and harder at 8 bits. Only Bright digital keeps the loop clean. That difference is a large part of why the settings feel different to play.</p>
+<p>This exact curve is <code>SoftClip</code> in the shared library <a href="https://github.com/pichenettes/stmlib/blob/d18def8/dsp/dsp.h"><code>stmlib/dsp/dsp.h</code></a>. Three of the four quality settings push the feedback loop through it, gently at 12 bits and harder at 8 bits. Only Bright digital keeps the loop clean, which is a large part of why the settings feel different to play.</p>
+</div>
+
+<div class="callout modern">
+<span class="label">In modern DSP</span>
+<p>The formula <code>y * (27 + y*y) / (27 + 9*y*y)</code> is a rational Padé approximation to <code>tanh(y)</code>, chosen because it avoids slow transcendental functions on a microcontroller. Because any nonlinear clipper generates new upper harmonics that can fold back as aliasing, modern floating-point plugins typically run saturators with <strong>oversampling</strong> (2×–8×) or <strong>antiderivative antialiasing (ADAA)</strong>.</p>
 </div>
 
 <h2>The limiter</h2>
@@ -101,10 +116,15 @@ fn follow(target, up, down){
 
 <div class="callout beads">
 <span class="label">In Beads</span>
-<p>There are three limiters in the signal path (<a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/limiter.h"><code>limiter.h</code></a>): one where input and feedback are added, one before the reverb, and one at the output. They are why you can turn feedback all the way up without the module howling off into distortion.</p>
+<p>There are three limiters in the signal path (<a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/limiter.h"><code>limiter.h</code></a>): one where input and feedback are added, one before the reverb, and one at the output. They let you push feedback all the way up without the module howling into runaway distortion.</p>
 </div>
 
-<p>Unlike a clipper, a limiter does not change the <em>shape</em> of the wave, only its size. A clipper is instant and adds colour; a limiter is gradual and stays clean. Beads uses both, in different places, on purpose.</p>
+<p>Unlike a clipper, a limiter avoids flattening individual wave peaks and instead turns the overall gain down smoothly. Because this follower reacts in a fraction of a millisecond with no lookahead, very sharp transients can still overshoot briefly or get slightly shaped, but the result stays far cleaner than clipping. Beads uses both clippers and limiters in different places on purpose: saturation where colour is wanted, limiting where stability is.</p>
+
+<div class="callout modern">
+<span class="label">In modern DSP</span>
+<p>Beads's envelope-follower limiter adds zero latency and costs only a few operations per sample. Mastering and studio brickwall limiters generally add a short <strong>lookahead buffer</strong> (typically 1–5 ms) so the gain reduction finishes ramping down before a peak arrives, often paired with <strong>true-peak (oversampled) detection</strong> to catch peaks that occur between samples.</p>
+</div>
 
 <h2>The fade curve</h2>
 
@@ -147,8 +167,8 @@ pub fn smoothstep(x){
 <thead><tr><th>Block</th><th>What it does</th><th>Where Beads uses it</th></tr></thead>
 <tbody>
 <tr><td>One-pole low-pass</td><td>Smooths; removes treble</td><td>Feedback loop, reverb, knob smoothing, tape wobble</td></tr>
-<tr><td>High-pass</td><td>Removes constant offset and rumble</td><td>Feedback loop (40 Hz)</td></tr>
-<tr><td>Soft clipper</td><td>Squashes loud peaks, adds warmth</td><td>Feedback on every setting except Bright digital; input gain</td></tr>
+<tr><td>High-pass</td><td>Removes constant offset and rumble</td><td>Feedback loop (40 Hz SVF)</td></tr>
+<tr><td>Soft clipper</td><td>Squashes loud peaks, adds warmth</td><td>Feedback on every setting except Bright digital; manual input gain on the tape settings</td></tr>
 <tr><td>Limiter</td><td>Turns the volume down when too loud</td><td>After the input, before and after the reverb</td></tr>
 <tr><td>Smoothstep</td><td>A fade with no corners</td><td>Grain envelopes and every cross-fade</td></tr>
 </tbody>

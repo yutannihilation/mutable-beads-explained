@@ -199,7 +199,7 @@ pub fn envelope(t, duration, shape){
     (volume, if (t + 1 &lt; end) 1 else 0)
 }</code></pre>
 
-<p>Three details in that code are worth a second look. Even "none" is never quite zero: the shortest fade in is half a millisecond (two milliseconds for the square shape) and the shortest fade out is ten milliseconds, so even the square shape does not click. The fades are straight lines at the extremes and S-curves in the middle, controlled by <code>smooth</code>. And the fade out is steeper than the fade in when it is not smoothed, which is what makes the pluck shape sound like a pluck.</p>
+<p>Notice a few subtle details in that code. First, even "none" is never zero: the shortest fade-in is 0.5 ms (rising to 2 ms for the square shape) and the shortest fade-out is 10 ms, so even the square shape does not click. Second, at the extremes where <code>smooth</code> is 0, the fade-in is a straight ramp while the fade-out follows a steep fourth-power curve (<code>down^4</code>), which makes the pluck shape decay rapidly like a plucked string. Towards the middle (<code>SHAPE = 2/3</code>), <code>smooth</code> reaches 1 and both fades morph into S-curves.</p>
 
 <div class="audio-grid">
 <div class="audio"><b>Square</b><span>SHAPE 0.</span><audio controls preload="metadata" src="audio/shape-square.mp3"></audio></div>
@@ -213,11 +213,16 @@ pub fn envelope(t, duration, shape){
 <p>The envelope is <a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/grain_envelope.h"><code>grain_envelope.h</code></a>, and the Mimium version follows it closely. The firmware steps through the three stages one sample at a time; the model works the volume out directly from the grain's age, which comes to the same thing. The table of shapes above is taken from a comment in that file.</p>
 </div>
 
+<div class="callout modern">
+<span class="label">In modern DSP</span>
+<p>Beads's parametric three-stage envelope prioritises musical range from a single knob. In general-purpose granular engines and time-stretchers, fixed symmetrical windows such as <strong>Hann (raised cosine)</strong>, <strong>Tukey</strong>, or <strong>Gaussian</strong> windows—often stored in a lookup table—are more common, because regularly overlapping Hann windows sum cleanly to a constant level (the constant overlap-add, or COLA, property) without volume ripple.</p>
+</div>
+
 <h2>Staying clear of the write head</h2>
 
 <p>Chapter 2 ended with a warning: a replay head that reads faster than the write head writes will catch up with it, and there is nothing recorded beyond. Beads deals with this before the grain starts, with a small calculation.</p>
 
-<p>What matters is not the grain's speed but the <em>difference</em> between its speed and the write head's speed, which is always 1. Call it the closing speed. A grain at double speed closes the gap by one sample every sample. Over a grain lasting 0.5 seconds it will close 0.5 seconds of gap. So it must start at least 0.5 seconds behind. If <span class="knob">TIME</span> asks for less, the start is quietly moved back.</p>
+<p>What matters is not the grain's speed alone, but the <em>difference</em> between its speed and the write head's speed (which is 1 while recording). Call this the closing speed. A grain at double speed reads two samples for every one written, closing the gap by one sample per tick; over 0.5 seconds it closes 0.5 seconds of gap. So it must start at least 0.5 seconds behind. If <span class="knob">TIME</span> asks for less, the start is quietly moved back.</p>
 
 <figure class="fig">
 <div data-fig="trajectory"></div>
@@ -245,7 +250,7 @@ pub fn keep_on_tape(distance, speed, duration, fraction, frozen){
     (safe, length)
 }</code></pre>
 
-<p>A consequence you can hear: turning <span class="knob">PITCH</span> up with <span class="knob">TIME</span> at minimum makes long grains lag noticeably behind your playing: they have no choice but to start further back.</p>
+<p>You can hear the consequence directly: turning <span class="knob">PITCH</span> up while <span class="knob">TIME</span> is at minimum makes long grains lag noticeably behind your playing, because they have to start further back to avoid overtaking the write head.</p>
 
 <p>The plan covers what was known at birth. As a last line of defence, every grain also checks where it is on each sample. Within 256 samples of either end of the buffer its volume is faded down, and if it does reach the end it stops.</p>
 
@@ -259,7 +264,12 @@ pub fn keep_on_tape(distance, speed, duration, fraction, frozen){
 
 <p>The last two numbers place the grain in the mix. Its gain is reduced when many grains overlap, so that a dense cloud is not deafening (<a href="07-seeding-grains.html">chapter 7</a>). Its pan position is the centre unless something about the grains is randomised, in which case each grain gets its own random place between left and right (<a href="08-randomization.html">chapter 8</a>).</p>
 
-<p>The line that turns a pan position into a left and a right volume is the last one of <code>grain</code>, near the top of this page. It is curved, so a grain in the centre is at 75% in each speaker, not 50%. With a straight-line rule, sounds in the middle would seem quieter than sounds at the sides.</p>
+<p>The line that turns a pan position into a left and a right volume is the last one of <code>grain</code>, near the top of this page. It uses two quadratic curves so that a grain in the centre plays at 75% in each speaker rather than 50%; with a straight-line rule, sounds in the middle would seem quieter than sounds at the sides. (When Beads runs in stereo, it extends the same curves into a 2×2 matrix that balances both channels of the stereo recording across the output.)</p>
+
+<div class="callout modern">
+<span class="label">In modern DSP</span>
+<p>Standard <strong>constant-power panning</strong> uses <code>cos(π/2 × pan)</code> and <code>sin(π/2 × pan)</code> (or <code>sqrt(1 - pan)</code> and <code>sqrt(pan)</code>), giving about 0.707 (-3 dB) in each channel at centre so total acoustic power (<code>L² + R²</code>) stays exact. Beads's quadratic approximation avoids trigonometry and square roots at the cost of a small (~0.5 dB) bump in the centre.</p>
+</div>
 
 <h2>What to remember</h2>
 

@@ -155,7 +155,7 @@
 
 <ul>
 <li><strong>Stereo input.</strong> The model records in mono and pans grains to stereo. The firmware has both a mono and a stereo buffer.</li>
-<li><strong>The full length of the recording.</strong> The tape holds 4 seconds at 48 kHz and 8 at 24 kHz. Every grain needs four copies of it, so the full length would take a lot of memory; as it is, a program uses about 260 MB. To change it, edit the two numbers at the top of <code>tape.mmm</code>.</li>
+<li><strong>The full length of the recording.</strong> The tape holds 4 seconds at 48 kHz and 8 at 24 kHz. Because each of the four <code>delay</code> calls inside <code>read</code> allocates its own buffer in Mimium, every grain carries four copies of the tape, so a program already uses about 260 MB. To change the length, edit the two numbers at the top of <code>tape.mmm</code>.</li>
 <li><strong>Clocked and gated seeding, and all control-voltage inputs.</strong> Only latched seeding is modelled, and the attenurandomizers only in their no-cable behaviour.</li>
 <li><strong>Delay mode.</strong> The pitch shifter is there as a separate demonstration, but the multi-tap delay engine, tap tempo and slicing are not.</li>
 <li><strong>The built-in wavetable synth, automatic input gain, and buffer backup.</strong></li>
@@ -166,6 +166,7 @@
 <li><strong>The irregular part of wow and flutter.</strong> Two steady oscillators only.</li>
 <li><strong>Sorting the grain slots.</strong> The model always hands them out in rotation (<a href="07-seeding-grains.html">chapter 7</a>).</li>
 <li><strong>A tape that stands still.</strong> A frozen tape goes round as a loop instead, which differs after FREEZE is released (<a href="05-recording-buffer.html">chapter 5</a>).</li>
+<li><strong>Two-pole feedback DC blocker.</strong> The model uses a one-pole high-pass filter (<code>dc_block</code>) in the feedback loop instead of Beads's two-pole state-variable filter (<code>stmlib::Svf</code>).</li>
 <li><strong>Fixed-point arithmetic.</strong> Positions are 64-bit decimal numbers.</li>
 </ul>
 

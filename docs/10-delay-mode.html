@@ -15,11 +15,11 @@
 
 <p class="eyebrow">Chapter 10 · Inside Beads</p>
 <h1>Beads as a delay</h1>
-<p class="lede">Turn SIZE all the way up and grains stop ending. A replay head that never leaves the tape is simply an echo. Beads uses this to become a tempo-synced delay, a beat slicer and a pitch shifter, with no mode switch on the panel.</p>
+<p class="lede">Turn SIZE all the way up and grains stop ending. A replay head that stays on the tape continuously acts as a delay tap. Beads uses this to become a tempo-synced delay, a beat slicer and a pitch shifter, with no mode switch on the panel.</p>
 
 <h2>The never-ending grain</h2>
 
-<p>When <span class="knob">SIZE</span> passes 99% of its travel, the module starts a slow hand-over. It waits a moment to be sure you mean it, fades the grains out over three quarters of a second, swaps the grain engine for a delay engine, and fades back in. Turning <span class="knob">SIZE</span> down again does the same in reverse.</p>
+<p>When <span class="knob">SIZE</span> passes 99% of its travel, the module starts a slow hand-over. It waits three quarters of a second to be sure you mean it, fades the wet signal out over another three quarters of a second, swaps the grain engine for a delay engine, and fades back in. Turning <span class="knob">SIZE</span> back below 98% (the small gap prevents flickering near the boundary) runs the same transition in reverse.</p>
 
 <p>With the swap, most knobs take on a new meaning:</p>
 
@@ -87,7 +87,7 @@
 
 <h2>Pitch shifting with two heads</h2>
 
-<p>In delay mode, <span class="knob">PITCH</span> transposes the repeats while they keep arriving on time. That sounds impossible after chapter 2: a head that reads faster creeps towards the write head, so the delay time shrinks. And it does. The trick is to let the head creep only a short way, then jump it back and start again.</p>
+<p>In delay mode, <span class="knob">PITCH</span> transposes the repeats while keeping them on the beat. At first glance this contradicts chapter 2: a faster read head creeps towards the write head, shrinking the delay time. The trick is to let the head creep only a short distance, then jump it back and start over.</p>
 
 <p>A jump on its own would click. So there are two heads doing the same thing, half a cycle apart, and their volumes rise and fall in opposite directions. Each head is at zero volume at the instant it jumps. This design is older than digital audio: it is how pitch shifters were built with rotating tape heads, and the name has stuck.</p>
 
@@ -125,6 +125,11 @@ pub fn rotary_shift(sound, distance, speed, window){
 <div class="callout beads">
 <span class="label">In Beads</span>
 <p>The shifter is <a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/tap.h"><code>tap.h</code></a>, with a sweep of 2048 samples. With <span class="knob">PITCH</span> at 12 o'clock there is nothing to shift, and the two-head arrangement would only add blur and extra delay, so the firmware cross-fades to a plain single head whenever the shift is within about 1% of zero.</p>
+</div>
+
+<div class="callout modern">
+<span class="label">In modern DSP</span>
+<p>The fixed-window two-head pitch shifter is prized for low latency and minimal CPU, which is why it has been a staple of hardware effects since the 1970s, but blind cross-fades cause comb-filtering and rhythmic flutter on sustained tones. Modern pitch shifters avoid this either in the time domain with <strong>PSOLA / WSOLA</strong> (aligning waveform periods before splicing so the overlapping copies stay in phase) or in the frequency domain with a <strong>phase vocoder</strong> (STFT/FFT processing with phase locking, preferred for polyphonic material at the cost of higher latency).</p>
 </div>
 
 <h2>Freeze in delay mode: slicing</h2>

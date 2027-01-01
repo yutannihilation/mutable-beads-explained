@@ -28,13 +28,13 @@
 
 <p>Two settings decide how faithful the list of numbers is.</p>
 
-<p><strong>Sample rate</strong> is how many measurements are taken per second. To capture a pitch at all, you need more than two samples per cycle of it. Below that, the samples describe a different, lower wave that was never in the room. That false wave is called <dfn>aliasing</dfn>. People hear up to roughly 20,000 cycles per second, which is why audio gear settles on rates such as 44,100 or 48,000 samples per second. "Per second" is written <dfn>Hz</dfn> (hertz), and a thousand of them kHz, so that last rate is 48 kHz, and a pitch of 440 cycles per second is 440 Hz.</p>
+<p><strong>Sample rate</strong> is how many measurements are taken per second. To capture a frequency accurately, you need more than two samples per cycle. Below that limit, the samples trace a different, lower wave that was never in the original sound—an artefact called <dfn>aliasing</dfn>. Human hearing tops out around 20,000 cycles per second, which is why audio hardware settles on rates such as 44,100 or 48,000 samples per second. "Per second" is written <dfn>Hz</dfn> (hertz), and a thousand of them kHz, so 48,000 samples per second is 48 kHz, and a pitch of 440 cycles per second is 440 Hz.</p>
 
-<p><strong>Bit depth</strong> is how many different values each sample may take. With 16 bits there are 65,536 possible values, and the rounding is far too fine to hear. With 8 bits there are only 256, and the rounding becomes a gritty hiss that follows the sound around. That hiss is called <dfn>quantization noise</dfn>.</p>
+<p><strong>Bit depth</strong> is how many different values each sample may take. With 16 bits there are 65,536 possible values, and the rounding error is far too quiet to hear in normal listening. With 8 bits there are only 256, and the rounding turns into a gritty distortion or hiss that rises and falls with the signal. That error is called <dfn>quantization noise</dfn>.</p>
 
 <div class="callout beads">
 <span class="label">In Beads</span>
-<p>The quality button switches between 48, 32 and 24 kHz, and between 16, 12 and 8 bits. Lower settings are not just "worse": fewer numbers per second, each taking less memory, means a longer recording fits in the same memory. <a href="05-recording-buffer.html">Chapter 5</a> has the details.</p>
+<p>The quality button switches between 48, 32 and 24 kHz, and between 16, 12 and 8 bits. Lower settings buy recording time: fewer samples per second, each taking less memory, means a longer recording fits in the same RAM. <a href="05-recording-buffer.html">Chapter 5</a> has the details.</p>
 </div>
 
 <h2>The numbers themselves</h2>
@@ -47,7 +47,7 @@
 <thead><tr><th>Decibels</th><th class="num">Sample values reach</th><th>Sounds like</th></tr></thead>
 <tbody>
 <tr><td>0 dB</td><td class="num">1.0</td><td>As loud as possible</td></tr>
-<tr><td>-6 dB</td><td class="num">0.5</td><td>A bit quieter</td></tr>
+<tr><td>-6 dB</td><td class="num">≈ 0.5</td><td>Noticeably quieter (half the amplitude)</td></tr>
 <tr><td>-20 dB</td><td class="num">0.1</td><td>Clearly quiet</td></tr>
 <tr><td>-40 dB</td><td class="num">0.01</td><td>Very quiet, but easily audible</td></tr>
 </tbody>
@@ -55,7 +55,7 @@
 
 <h2>An effect is arithmetic on samples</h2>
 
-<p>An audio effect receives one sample, does some sums, and hands back one sample. Then it does it again for the next one, 48,000 times a second. Making a sound louder is multiplying every sample by 2. Mixing two sounds is adding their samples. An echo is adding a sample from a moment ago. That is the whole trade.</p>
+<p>An audio effect receives one sample, applies some arithmetic, and returns one sample—repeating 48,000 times a second. Doubling a sound's amplitude is multiplying every sample by 2; mixing two sounds is adding their samples; an echo is adding a sample from a moment ago.</p>
 
 <figure class="fig">
 <svg viewBox="0 0 720 150" role="img" aria-labelledby="fx-title">
@@ -122,7 +122,7 @@ pub fn since(trigger){
 <li>A digital sound is a list of samples: numbers between -1 and +1, measured at a steady rate.</li>
 <li>Sample rate limits the highest pitch. Bit depth limits how quiet the rounding noise is.</li>
 <li>Fewer samples per second and fewer bits per sample take less memory.</li>
-<li>An effect computes each output sample from input samples, using nothing more exotic than adding and multiplying.</li>
+<li>An effect computes each output sample from input samples (and its own remembered state) using ordinary arithmetic.</li>
 </ul>
 
 </article></main>
