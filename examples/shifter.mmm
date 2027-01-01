@@ -1,0 +1,33 @@
+// shifter.mmm -- the rotary-head pitch shifter used in delay mode
+// (chapter 10).
+//
+// Firmware counterpart: beads/dsp/tap.h. Beads sweeps each head over a
+// window of 2048 samples.
+
+use tape::*
+
+// How far the first head is into its sweep. Each sample, the heads drift by
+// the difference in speed.
+fn sweep(speed, window){
+    (self + speed - 1 + window) % window
+}
+
+// Changes pitch without changing speed: reads about `distance` samples
+// back, shifted by `speed` (2 = an octave up, 0.5 = an octave down).
+//
+// A read head that keeps moving towards the write head plays faster, so
+// higher. But it soon runs out of tape. The trick is to use two heads half
+// a window apart, and cross-fade between them: each head is silent at the
+// moment it jumps back to the start of its sweep.
+pub fn rotary_shift(sound, distance, speed, window){
+    let position = sweep(speed, window)
+    let half = window / 2
+    let base = max(distance + half, window + 3)
+    let head_1 = read(sound, base - position)
+    let head_2 = read(sound, base - (position + half) % window)
+
+    // A triangle: 0 when head 1 jumps, 1 when it is mid-sweep.
+    let t = position / window
+    let head_1_gain = 2 * min(t, 1 - t)
+    head_2 + (head_1 - head_2) * head_1_gain
+}

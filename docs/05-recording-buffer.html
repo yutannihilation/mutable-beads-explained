@@ -44,29 +44,8 @@
 <figcaption><b>Same memory, different lengths.</b> With one input patched, Beads records in mono and every figure doubles: 8, 16, 21.3 and 32 seconds. The printed manual rounds the Sunny tape figures to 10 and 20 seconds.</figcaption>
 </figure>
 
-<pre class="code" data-src="rust/src/quality.rs" data-item="pub fn sample_rate("><code>/// How many samples per second the granular engine runs at.
-pub fn sample_rate(self) -&gt; f32 {
-    match self {
-        Quality::BrightDigital =&gt; 48_000.0,
-        Quality::ColdDigital =&gt; 32_000.0,
-        Quality::SunnyTape | Quality::ScorchedCassette =&gt; 24_000.0,
-    }
-}</code></pre>
 
-<pre class="code" data-src="rust/src/quality.rs" data-item="pub fn bits("><code>/// How many bits each recorded sample takes up in memory.
-pub fn bits(self) -&gt; u32 {
-    match self {
-        Quality::BrightDigital =&gt; 16,
-        Quality::ColdDigital | Quality::SunnyTape =&gt; 12,
-        Quality::ScorchedCassette =&gt; 8,
-    }
-}</code></pre>
 
-<pre class="code" data-src="rust/src/quality.rs" data-item="pub fn buffer_len("><code>/// How many mono samples fit in the buffer. Fewer bits per sample and
-/// fewer samples per second both buy a longer recording.
-pub fn buffer_len(self) -&gt; usize {
-    BUFFER_BITS / self.bits() as usize
-}</code></pre>
 
 <div class="callout beads">
 <span class="label">In Beads</span>
@@ -106,39 +85,32 @@ pub fn buffer_len(self) -&gt; usize {
 <figcaption><b>Even steps versus mu-law steps.</b> Make the sound quiet and compare how well each 8-bit format follows the real wave. Then make it loud: the two look about the same.</figcaption>
 </figure>
 
-<pre class="code" data-src="rust/src/quality.rs" data-item="pub fn mu_law_encode("><code>/// Squeeze a sample into 8 bits using mu-law companding: quiet sounds get
-/// fine steps, loud sounds get coarse ones. (The firmware uses the classic
-/// telephone G.711 table; this is the smooth curve that table approximates.)
-pub fn mu_law_encode(sample: f32) -&gt; i8 {
-    const MU: f32 = 255.0;
-    let x = sample.clamp(-1.0, 1.0);
-    let compressed = (1.0 + MU * x.abs()).ln() / (1.0 + MU).ln();
-    (compressed.copysign(x) * 127.0).round() as i8
+<pre class="code" data-src="examples/quality.mmm" data-item="pub fn mu_law("><code>// Squeeze a sample into 8 bits using mu-law companding, and undo it again:
+// quiet sounds get fine steps, loud sounds get coarse ones. (The firmware
+// uses the classic telephone G.711 table; this is the smooth curve that
+// table approximates.)
+pub fn mu_law(x){
+    let size = min(abs(x), 1)
+    let sign = if (x &lt; 0) { -1 } else 1
+    let code = round(127 * log(1 + 255 * size) / log(256))
+    sign * (256 ^ (code / 127) - 1) / 255
 }</code></pre>
 
-<pre class="code" data-src="rust/src/quality.rs" data-item="pub fn mu_law_decode("><code>/// Undo `mu_law_encode`.
-pub fn mu_law_decode(code: i8) -&gt; f32 {
-    const MU: f32 = 255.0;
-    let y = code as f32 / 127.0;
-    ((1.0 + MU).powf(y.abs()) - 1.0) / MU * y.signum()
-}</code></pre>
 
 <div class="callout beads">
 <span class="label">In Beads</span>
 <p><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/mu_law.h"><code>mu_law.h</code></a> uses the standard telephone version of the curve (G.711), which approximates the smooth formula above with eight straight segments and decodes with a 256-entry table. The storage formats for all six combinations of bit depth and channel count are the <code>Item</code> structs at the top of <a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/delay_line.h"><code>delay_line.h</code></a>.</p>
 </div>
 
-<p>In the Rust model, a sample is rounded the way the chosen format would round it and then kept as an ordinary decimal number. It sounds the same and avoids the bit-packing:</p>
+<p>In the Mimium model, a sample is rounded the way the chosen format would round it and then kept as an ordinary decimal number. It sounds the same and avoids the bit-packing:</p>
 
-<pre class="code" data-src="rust/src/quality.rs" data-item="pub fn store("><code>/// What a sample turns into after being stored in the buffer and read
-/// back. The real module packs integers into memory; we get the same
-/// sound by rounding the value and keeping it as a float.
-pub fn store(self, sample: f32) -&gt; f32 {
-    match self {
-        Quality::BrightDigital =&gt; quantize(sample, 16),
-        Quality::ColdDigital | Quality::SunnyTape =&gt; quantize(sample, 12),
-        Quality::ScorchedCassette =&gt; mu_law_decode(mu_law_encode(sample)),
-    }
+<pre class="code" data-src="examples/quality.mmm" data-item="pub fn store("><code>// What a sample turns into after being stored on the tape and read back.
+// The real module packs integers into memory; we get the same sound by
+// rounding the value and keeping it as an ordinary number.
+pub fn store(x, quality){
+    if (quality == 0) quantize(x, 16)
+    else if (quality == 3) mu_law(x)
+    else quantize(x, 12)
 }</code></pre>
 
 <h2>Recording at a lower sample rate</h2>
@@ -150,7 +122,7 @@ pub fn store(self, sample: f32) -&gt; f32 {
 <p>The Sunny tape setting does exactly this. The converter chip keeps running at 48 kHz, so the dry signal stays bright; only the path into and out of the granular engine is reduced to 24 kHz and restored, using a 48-point filter designed for the job (<a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/sample_rate_conversion_filters.h"><code>sample_rate_conversion_filters.h</code></a>). For Cold digital and Scorched cassette the firmware takes a blunter route and slows the converter chip itself down to 32 or 24 kHz. A comment in the source notes that the chip gets hissy at 24 kHz, and that this is welcome.</p>
 </div>
 
-<p>The Rust model takes the blunt route for every setting: the whole engine simply runs at the lower rate, and the output file is written at that rate.</p>
+<p>The Mimium model takes the blunt route for every setting: the whole program simply runs at the lower rate. That is chosen from outside, with a settings file: <code>--config examples/rate24000.toml</code>.</p>
 
 <div class="audio-grid">
 <div class="audio"><b>Bright digital</b><span>48 kHz, 16 bits.</span><audio controls preload="metadata" src="audio/quality-bright-digital.wav"></audio></div>
@@ -190,40 +162,23 @@ pub fn store(self, sample: f32) -&gt; f32 {
 
 <p>Beads' trick is neat. At the moment you press <span class="knob">FREEZE</span>, it keeps listening for another 256 samples and puts them aside. Those are the samples that <em>would</em> have come next on the tape. When you release, it starts writing from that saved tail, which continues the old sound perfectly, and cross-fades over 256 samples into the live input.</p>
 
-<pre class="code" data-src="rust/src/delay_line.rs" data-item="pub fn write_or_freeze("><code>/// Record one sample, unless `freeze` is on.
-///
-/// While frozen, the buffer is left untouched. The first few samples
-/// that arrive are set aside in `tail`: they are what *would* have been
-/// recorded next. When recording resumes, we start from that tail and
-/// cross-fade into the live input, so the buffer has no sudden jump at
-/// the place where recording stopped.
-pub fn write_or_freeze(&amp;mut self, mut sample: f32, freeze: bool) {
-    if freeze {
-        if !self.frozen {
-            self.tail_len = 0;
-        }
-        if self.tail_len &lt; FREEZE_TAIL {
-            self.tail[self.tail_len] = sample;
-            self.tail_len += 1;
-        }
-    } else {
-        if self.frozen &amp;&amp; self.tail_len &gt; 0 {
-            self.tail_fade_len = self.tail_len;
-        }
-        if self.tail_len &gt; 0 {
-            let position = self.tail_fade_len - self.tail_len;
-            let t = self.tail_len as f32 / self.tail_fade_len as f32;
-            sample += (self.tail[position] - sample) * smoothstep(t);
-            self.tail_len -= 1;
-        }
-        self.write(sample);
-    }
-    self.frozen = freeze;
+<p>The Mimium model gets there by another road, because Mimium's <code>delay</code> cannot be told to stop recording. Instead, a frozen tape records <em>itself</em>: whatever is about to fall off the far end goes back in at the front. The tape goes round and round as a loop, and nothing new gets in. The same 256-sample cross-fade hides both seams, the one made by pressing <span class="knob">FREEZE</span> and the one made by releasing it. (The loop keeps going for another 256 samples after the release, to let the grains adjust.)</p>
+
+<pre class="code" data-src="examples/tape.mmm" data-item="pub fn record("><code>// What goes onto the tape: the input or, while the tape is looping, whatever
+// is about to fall off the far end. The tape then goes round and round, and
+// nothing new gets in.
+//
+// `looping` glides between 0 and 1, so the places where the old sound meets
+// the new have no sudden jump.
+pub fn record(input, looping){
+    let looped = ago(self, tape_len() - 1)
+    input + (looped - input) * smoothstep(looping)
 }</code></pre>
 
 <div class="callout beads">
 <span class="label">In Beads</span>
 <p>This is the <code>Write(in, frozen)</code> function and its <code>freeze_tail_</code> in <a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/delay_line.h"><code>delay_line.h</code></a>. Two more things happen around freezing. The module will not change quality or switch between mono and stereo while frozen. And if the freeze lasts more than ten seconds, the buffer is copied to permanent memory, so it is still there after a power cycle.</p>
+<p>The model differs after the release. In Beads, the newest sound on the tape is then the moment before the freeze. In the model it is whatever part of the loop was going by.</p>
 </div>
 
 <h2>What to remember</h2>

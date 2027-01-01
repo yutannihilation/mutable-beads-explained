@@ -1,6 +1,6 @@
-# Rust build output
+# Left over from the earlier Rust model. Delete the folder, then these lines.
 rust/target/
 
-# Sound examples are rendered by `cargo run --release` in rust/.
+# Sound examples are rendered by tools/render_audio.py.
 # Remove this line if you want to commit them (for example to publish docs/).
 docs/audio/*.wav

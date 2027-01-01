@@ -65,53 +65,57 @@
 <figcaption><b>Everything, in order.</b> Top row: into the buffer. Middle row, right to left: the feedback loop. Bottom row: out to the world.</figcaption>
 </figure>
 
-<p>The Rust model's main function follows this picture step by step:</p>
+<p>The Mimium model follows this picture step by step. The first part, up to and including the grains, is <code>engine</code>:</p>
 
-<pre class="code" data-src="rust/src/beads.rs" data-item="pub fn process("><code>/// Process one sample of input into one stereo sample of output.
-pub fn process(&amp;mut self, input: f32, knobs: &amp;Knobs) -&gt; (f32, f32) {
-    // 1. Mix the previous output back into the input, and keep the sum
-    //    under control. How that is done is what gives each quality
-    //    setting its character.
-    let to_record = self.mix_in_feedback(input, knobs.feedback);
+<pre class="code" data-src="examples/beads.mmm" data-item="fn engine("><code>// The granular engine: everything between the input and the wet signal.
+fn engine(input, feedback, quality, freeze,
+          density, time, size, shape, pitch,
+          time_spread, size_spread, shape_spread, pitch_spread){
+    // self is the grains' output one sample ago. It goes back in without
+    // its constant offset, and with some treble removed.
+    let (left, right, playing) = self
+    let centred = dc_block(0.5 * (left + right), 40)
+    let last_wet = one_pole(centred, feedback_brightness(quality))
 
-    // 2. Record.
-    self.buffer
-        .write_or_freeze(self.quality.store(to_record), knobs.freeze);
+    // 1. Mix in the feedback.  2. Record.  3. Let the grains play.
+    let mixed = mix_in_feedback(input, last_wet, feedback, quality)
+    let (frozen, looping, settled, seam, left) = freezing(freeze)
+    let sound = record(store(mixed, quality), looping)
+    cloud(sound, frozen, looping, settled, seam,
+          density, time, size, shape, pitch,
+          time_spread, size_spread, shape_spread, pitch_spread)
+}</code></pre>
 
-    // 3. Maybe start a new grain, then let every grain play.
-    if let Some(seed) = self.seeder.tick(knobs.density, &amp;mut self.rng) {
-        self.cloud
-            .seed(&amp;self.buffer, &amp;knobs.grain, seed, &amp;mut self.rng);
-    }
-    let (wet_left, wet_right) = self.cloud.render(&amp;self.buffer);
+<p>The rest is <code>beads</code>, the function with the knobs:</p>
 
-    // 4. Remember the grains' output for next time round the loop:
-    //    without its constant offset, and with some treble removed.
-    let centred = self
-        .feedback_dc_blocker
-        .process(0.5 * (wet_left + wet_right));
-    self.feedback_sample = self
-        .feedback_low_pass
-        .process(centred, self.quality.feedback_brightness());
+<pre class="code" data-src="examples/beads.mmm" data-item="pub fn beads("><code>// The front panel. Every knob has a default, so a patch names only the ones
+// it turns: beads({input = x, density = 0.8, pitch = 7, ..})
+pub fn beads(input, time=0, size=0.6, shape=0.66, pitch=0,
+             density=0.3, feedback=0, dry_wet=1, reverb=0,
+             freeze=0, quality=0,
+             time_spread=0, size_spread=0, shape_spread=0, pitch_spread=0){
+    let (grains_left, grains_right, playing) =
+        engine(input, feedback, quality, freeze,
+               density, time, size, shape, pitch,
+               time_spread, size_spread, shape_spread, pitch_spread)
 
-    // 5. Blend the untouched input with the grains.
-    let x = knobs.dry_wet;
-    let dry_gain = (1.0 - x) * (1.0 + x) * 0.75;
-    let wet_gain = x * (2.0 - x) * 1.5;
-    let dry = self.quality.colour_dry(input) * dry_gain;
-    let mut left = dry + wet_left * wet_gain;
-    let mut right = dry + wet_right * wet_gain;
+    // 4. Blend the untouched input with the grains.
+    let dry = colour_dry(input, quality) * (1 - dry_wet) * (1 + dry_wet) * 0.75
+    let wet_gain = dry_wet * (2 - dry_wet) * 1.5
+    let mix_left = dry + grains_left * wet_gain
+    let mix_right = dry + grains_right * wet_gain
 
-    // 6. Tape wobble, on the cassette setting only.
-    if self.quality == Quality::ScorchedCassette {
-        (left, right) = self.wow_and_flutter.process(left, right);
-    }
+    // 5. Tape wobble, on the cassette setting only.
+    let (wobbly_left, wobbly_right) = wow_and_flutter(mix_left, mix_right)
+    let left = if (quality == 3) wobbly_left else mix_left
+    let right = if (quality == 3) wobbly_right else mix_right
 
-    // 7. Reverb, with a limiter on each side of it.
-    let gain = self.pre_reverb_limiter.gain(left.abs().max(right.abs()));
-    (left, right) = self.reverb.process(left * gain, right * gain, knobs.reverb);
-    let gain = self.output_limiter.gain(left.abs().max(right.abs()));
-    (left * gain, right * gain)
+    // 6. Reverb, with a limiter on each side of it.
+    let before = limiter(max(abs(left), abs(right)), 1 / (4 * samplerate), 0.9)
+    let (room_left, room_right) = wash(left * before, right * before, reverb)
+    let loudest = max(abs(room_left), abs(room_right))
+    let after = limiter(loudest, 1 / (6 * samplerate), 0.9)
+    (room_left * after, room_right * after)
 }</code></pre>
 
 <h2>Feedback: recording your own output</h2>
@@ -124,27 +128,24 @@ pub fn process(&amp;mut self, input: f32, knobs: &amp;Knobs) -&gt; (f32, f32) {
 
 <p>Anything in a loop that comes back louder than it left will grow without limit. In Beads the feedback knob can deliberately ask for that: at full feedback, the signal returning to the input is multiplied by up to 3. What stops it is the limiter from chapter 3, placed right where input and feedback meet. However hard the loop pushes, the limiter turns the sum down so that it stays just under full scale. The sound sustains instead of blowing up.</p>
 
-<pre class="code" data-src="rust/src/beads.rs" data-item="fn mix_in_feedback("><code>fn mix_in_feedback(&amp;mut self, input: f32, feedback: f32) -&gt; f32 {
-    const MAX_FEEDBACK_GAIN: f32 = 3.0;
-    match self.quality.feedback_drive() {
-        // Bright digital: add the feedback, then let a limiter turn the
-        // volume down if the sum grows too large. Clean.
-        None =&gt; {
-            let sum = input + self.feedback_sample * feedback * feedback * MAX_FEEDBACK_GAIN;
-            sum * self.input_limiter.gain(sum)
-        }
-        // The other settings: also push the sum through a soft clipper,
-        // the harder the more feedback there is. Warm, then grungy.
-        Some(drive) =&gt; {
-            let sum = input + self.feedback_sample * feedback * (MAX_FEEDBACK_GAIN / drive);
-            let limited = sum * self.input_limiter.gain(sum);
-            let saturated = soft_clip(limited * drive);
-            input + feedback * (saturated - input)
-        }
-    }
+<pre class="code" data-src="examples/beads.mmm" data-item="fn mix_in_feedback("><code>// Mix the previous output back into the input, and keep the sum under
+// control. How that is done is what gives each quality setting its
+// character.
+fn mix_in_feedback(input, last_wet, feedback, quality){
+    let drive = feedback_drive(quality)
+    let back = if (drive == 0) feedback * feedback * 3 else feedback * 3 / drive
+    let sum = input + last_wet * back
+    let limited = sum * limiter(sum, 1 / samplerate, 0.95)
+
+    // Bright digital stops here: the limiter turns the volume down if the
+    // sum grows too large. Clean. The other settings also push the sum
+    // through a soft clipper, the harder the more feedback there is. Warm,
+    // then grungy.
+    let pushed = soft_clip(limited * drive)
+    if (drive == 0) limited else input + feedback * (pushed - input)
 }</code></pre>
 
-<p>The second branch is where three of the four settings diverge from Bright digital. After the limiter, the signal is driven through the soft clipper. Then, in the last line, the result is blended with the clean input according to the feedback amount, so that with feedback at zero the input is recorded untouched, and saturation only creeps in as feedback rises.</p>
+<p>The last line is where three of the four settings diverge from Bright digital. After the limiter, the signal is driven through the soft clipper. Then the result is blended with the clean input according to the feedback amount, so that with feedback at zero the input is recorded untouched, and saturation only creeps in as feedback rises.</p>
 
 <h2>What each quality setting changes</h2>
 
@@ -159,24 +160,20 @@ pub fn process(&amp;mut self, input: f32, knobs: &amp;Knobs) -&gt; (f32, f32) {
 </tbody>
 </table></div>
 
-<pre class="code" data-src="rust/src/quality.rs" data-item="pub fn feedback_brightness("><code>/// How much treble survives each trip round the feedback loop
-/// (1.0 would keep all of it).
-pub fn feedback_brightness(self) -&gt; f32 {
-    match self.bits() {
-        8 =&gt; 0.75,
-        12 =&gt; 0.9,
-        _ =&gt; 0.999,
-    }
+<pre class="code" data-src="examples/quality.mmm" data-item="pub fn feedback_brightness("><code>// How much treble survives each trip round the feedback loop
+// (1 would keep all of it).
+pub fn feedback_brightness(quality){
+    if (quality == 0) 0.999
+    else if (quality == 3) 0.75
+    else 0.9
 }</code></pre>
 
-<pre class="code" data-src="rust/src/quality.rs" data-item="pub fn feedback_drive("><code>/// How hard the feedback loop is driven into soft clipping. `None`
-/// means the loop stays clean and relies on the limiter alone.
-pub fn feedback_drive(self) -&gt; Option&lt;f32&gt; {
-    match self.bits() {
-        8 =&gt; Some(1.75),
-        12 =&gt; Some(1.3),
-        _ =&gt; None,
-    }
+<pre class="code" data-src="examples/quality.mmm" data-item="pub fn feedback_drive("><code>// How hard the feedback loop is driven into soft clipping. 0 means the
+// loop stays clean and relies on the limiter alone.
+pub fn feedback_drive(quality){
+    if (quality == 0) 0
+    else if (quality == 3) 1.75
+    else 1.3
 }</code></pre>
 
 <p>Notice the row about the dry signal. On Cold digital and Scorched cassette, Beads deliberately degrades the <em>untouched</em> input in the same way as the recording. The likely reason is that a pristine dry signal next to a gritty wet one would sound like two unrelated things, and the dry/wet knob would cross-fade between them awkwardly.</p>
@@ -198,27 +195,20 @@ pub fn feedback_drive(self) -&gt; Option&lt;f32&gt; {
 
 <p>Beads imitates this with an idea from chapter 2: a read head that moves relative to the write head changes the pitch. The output is passed through a very short delay line, a few milliseconds at most, and the delay time is made to drift slowly up and down. While the delay is shrinking the pitch is slightly sharp; while it is growing, slightly flat.</p>
 
-<pre class="code" data-src="rust/src/quality.rs" data-item="pub fn process("><code>pub fn process(&amp;mut self, left: f32, right: f32) -&gt; (f32, f32) {
+<pre class="code" data-src="examples/quality.mmm" data-item="pub fn wow_and_flutter("><code>// The slow pitch wobble of a worn cassette: a very short delay whose length
+// drifts up and down. Because a moving read head changes pitch, the sound
+// goes slightly sharp and flat.
+pub fn wow_and_flutter(left, right){
     // Wow is slow and deep, flutter is faster and shallow.
-    self.wow_phase = (self.wow_phase + 0.23 / self.sample_rate).fract();
-    self.flutter_phase = (self.flutter_phase + 1.99 / self.sample_rate).fract();
-    let wow = 0.5 + 0.5 * (TAU * self.wow_phase).sin();
-    let flutter = 0.5 + 0.5 * (TAU * self.flutter_phase).sin();
-    let delay = (2.0 + 105.0 * wow + 17.0 * flutter) as f64;
-
-    let mut out = [0.0; 2];
-    for (channel, input) in [left, right].into_iter().enumerate() {
-        self.lines[channel].write(input);
-        let wobbly = self.lines[channel].read_linear(delay);
-        // A little treble loss, as on real tape.
-        out[channel] = self.filters[channel].process(wobbly, 0.95);
-    }
-    (out[0], out[1])
+    let distance = 2 + 105 * sway(0.23) + 17 * sway(1.99)
+    // A little treble loss, as on real tape.
+    (one_pole(wobble(left, distance), 0.95),
+     one_pole(wobble(right, distance), 0.95))
 }</code></pre>
 
 <div class="callout beads">
 <span class="label">In Beads</span>
-<p><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/fx/wow_and_flutter.h"><code>wow_and_flutter.h</code></a> uses the same two rates as the Rust model, 0.23 and 1.99 cycles per second. It adds a third, even slower oscillator that changes its own speed at random and makes the wow irregular, so the wobble never settles into a pattern.</p>
+<p><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/fx/wow_and_flutter.h"><code>wow_and_flutter.h</code></a> uses the same two rates as the Mimium model, 0.23 and 1.99 cycles per second. It adds a third, even slower oscillator that changes its own speed at random and makes the wow irregular, so the wobble never settles into a pattern.</p>
 </div>
 
 <h2>Dry/wet: a cross-fade with a bulge</h2>
@@ -236,14 +226,21 @@ pub fn feedback_drive(self) -&gt; Option&lt;f32&gt; {
 
 <p>The key part is the <dfn>all-pass</dfn> stage: a short delay line with feedback, arranged so that a single click going in comes out as a string of closely spaced, fading clicks, without making any pitch louder than another. Send that through a second all-pass of a different length and every one of those clicks is smeared again. After four stages, a click has become a dense burst.</p>
 
-<pre class="code" data-src="rust/src/reverb.rs" data-item="fn all_pass("><code>/// An all-pass stage: every frequency passes at the same volume, but a
-/// single click comes out as a string of fading echoes. Chaining several
-/// of these, with different lengths, smears a sound into a wash.
-fn all_pass(&amp;mut self, input: f32, amount: f32) -&gt; f32 {
-    let delayed = self.oldest();
-    let into_delay = input + amount * delayed;
-    self.push(into_delay);
-    delayed - amount * into_delay
+<pre class="code" data-src="examples/wash.mmm" data-item="fn smear("><code>// What goes round inside an all-pass stage. Returns what is stored now, and
+// what was stored `len` samples before the *next* sample.
+fn smear(input, amount, len){
+    let (last_stored, old) = self
+    let stored = input + amount * old
+    (stored, delay(2700, stored, len - 1))
+}</code></pre>
+
+<pre class="code" data-src="examples/wash.mmm" data-item="pub fn all_pass("><code>// An all-pass stage: every frequency passes at the same volume, but a
+// single click comes out as a string of fading echoes. Chaining several of
+// these, with different lengths, smears a sound into a wash.
+pub fn all_pass(input, amount, len){
+    let (stored, next_old) = smear(input, amount, len)
+    let old = mem(next_old)
+    old - amount * stored
 }</code></pre>
 
 <figure class="fig">
@@ -300,50 +297,37 @@ fn all_pass(&amp;mut self, input: f32, amount: f32) -&gt; f32 {
 <figcaption><b>The reverb's structure.</b> The orange and green lines are what make it a reverb and not a pair of echoes: the end of each loop is fed into the start of the other, so sound keeps circulating between them.</figcaption>
 </figure>
 
-<pre class="code" data-src="rust/src/reverb.rs" data-item="pub fn process("><code>/// `amount` is the reverb knob, 0 to 1. One knob sets both how much
-/// signal is sent into the reverb and how long the tail lasts.
-pub fn process(&amp;mut self, left: f32, right: f32, amount: f32) -&gt; (f32, f32) {
-    const SMEAR: f32 = 0.625;
-    const DAMPING: f32 = 0.6;
-    let mix = amount * amount * 0.9;
-    let decay = 0.3 + 0.6 * amount * amount * amount;
+<pre class="code" data-src="examples/wash.mmm" data-item="fn two_loops("><code>// Two loops feed each other. Each trip round a loop makes the sound quieter
+// (decay) and duller (the one-pole filter), like a real room.
+fn two_loops(input, decay){
+    let (last_a, last_b, old_a, old_b) = self
+    let into_a = one_pole(input + old_b * decay, 0.6)
+    let into_b = one_pole(input + old_a * decay, 0.6)
+    let a = all_pass(all_pass(into_a, -0.625, 2182), 0.625, 2690)
+    let b = all_pass(all_pass(into_b, 0.625, 2525), -0.625, 2197)
+    (a, b, delay(4500, a, 4459), delay(6300, b, 6260))
+}</code></pre>
 
-    let input_gain = 0.2 * (1.0 - 0.333 * decay);
-    let send = {
-        let s = mix * (2.0 - mix);
-        s * (2.0 - s) * input_gain
-    };
-    let wet_gain = 0.4 / input_gain;
-    let dry_gain = (1.0 - mix) * (1.0 + mix);
+<pre class="code" data-src="examples/wash.mmm" data-item="pub fn wash("><code>// `amount` is the reverb knob, 0 to 1. One knob sets both how much signal
+// is sent into the reverb and how long the tail lasts.
+pub fn wash(left, right, amount){
+    let wet = amount * amount * 0.9
+    let decay = 0.3 + 0.6 * amount * amount * amount
+    let input_gain = 0.2 * (1 - 333 / 1000 * decay)
+    let s = wet * (2 - wet)
+    let send = s * (2 - s) * input_gain
 
     // 1. Smear the input through four all-pass stages.
-    let mut smeared = (left + right) * send;
-    for diffuser in &amp;mut self.diffusers {
-        smeared = diffuser.all_pass(smeared, SMEAR);
-    }
+    let smear_1 = all_pass((left + right) * send, 0.625, 150)
+    let smear_2 = all_pass(smear_1, 0.625, 214)
+    let smear_3 = all_pass(smear_2, 0.625, 319)
+    let smear_4 = all_pass(smear_3, 0.625, 527)
 
-    // 2. Two loops feed each other. Each trip round a loop makes the
-    //    sound quieter (decay) and duller (damping), like a real room.
-    let [ap1, ap2, long_delay_a] = &amp;mut self.loop_a;
-    let [ap3, ap4, long_delay_b] = &amp;mut self.loop_b;
-
-    let mut a = smeared + long_delay_b.oldest() * decay;
-    a = self.damping_a.process(a, DAMPING);
-    a = ap1.all_pass(a, -SMEAR);
-    a = ap2.all_pass(a, SMEAR);
-
-    let mut b = smeared + long_delay_a.oldest() * decay;
-    b = self.damping_b.process(b, DAMPING);
-    b = ap3.all_pass(b, SMEAR);
-    b = ap4.all_pass(b, -SMEAR);
-
-    long_delay_a.push(a);
-    long_delay_b.push(b);
-
-    (
-        left * dry_gain + a * wet_gain,
-        right * dry_gain + b * wet_gain,
-    )
+    // 2. Let it go round the two loops, one for each side.
+    let (a, b, old_a, old_b) = two_loops(smear_4, decay)
+    let dry_gain = (1 - wet) * (1 + wet)
+    let wet_gain = 0.4 / input_gain
+    (left * dry_gain + a * wet_gain, right * dry_gain + b * wet_gain)
 }</code></pre>
 
 <p>One knob drives two things at once. Turning <span class="knob">REVERB</span> up both sends more signal into the reverb and makes the tail longer, with the tail growing faster towards the end of the knob's travel. That is why low settings add a short, discreet ambience and high settings a long wash.</p>
@@ -352,7 +336,7 @@ pub fn process(&amp;mut self, left: f32, right: f32, amount: f32) -&gt; (f32, f3
 
 <div class="callout beads">
 <span class="label">In Beads</span>
-<p><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/fx/reverb.h"><code>reverb.h</code></a> names its structure in a comment: the Griesinger topology described in Jon Dattorro's 1997 paper (see <a href="14-references.html">further reading</a>). The delay times in the Rust model are the firmware's. The firmware additionally sways three of them very slowly, which blurs the tail further and removes any metallic ring; the Rust model leaves that out. Because the lengths are fixed in samples, the same reverb lasts twice as long in seconds when the module runs at 24 kHz.</p>
+<p><a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/fx/reverb.h"><code>reverb.h</code></a> names its structure in a comment: the Griesinger topology described in Jon Dattorro's 1997 paper (see <a href="14-references.html">further reading</a>). The delay times in the Mimium model are the firmware's. The firmware additionally sways three of them very slowly, which blurs the tail further and removes any metallic ring; the Mimium model leaves that out. Because the lengths are fixed in samples, the same reverb lasts twice as long in seconds when the module runs at 24 kHz.</p>
 </div>
 
 <h2>What to remember</h2>

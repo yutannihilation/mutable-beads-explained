@@ -1,0 +1,70 @@
+// seeder.mmm -- deciding when grains are born (chapter 7).
+//
+// Firmware counterpart: beads/dsp/trigger_generator.cc. Only the latched
+// mode is modelled: grains are seeded continuously at a rate set by DENSITY.
+
+use basics::*
+
+// The fastest rate at which grains are seeded: the note C3.
+pub fn max_seed_hz(){
+    130.81278
+}
+
+// The seeding rate in Hz for a DENSITY knob position. 0 means no grains:
+// that is the dead zone around 12 o'clock.
+pub fn rate(density){
+    if (density < 0.48) {
+        // Left half: steady. Each 1/16 of the knob doubles the rate.
+        max_seed_hz() * ratio(-192 * density)
+    } else if (density > 0.52) {
+        // Right half: random, with the same kind of scale.
+        0.5 * max_seed_hz() * ratio(-192 * (1 - density))
+    } else {
+        0
+    }
+}
+
+// A cheap approximation of ln(1 - x). Being an approximation, it also keeps
+// the longest interval from growing without limit as x approaches 1.
+fn log_one_minus(x){
+    -1 * x * (1 + x * (0.5 + x * (0.3333 + x * 0.25)))
+}
+
+// How far the ramp climbs per sample.
+fn climb(hz, stretch){
+    clamp(hz / samplerate * stretch, 1 / 1000000, 0.25)
+}
+
+// A ramp that climbs from 0 to 1; a grain is seeded each time it wraps.
+// `dice` is a random number in 0..1. Returns:
+//
+//   phase       where the ramp is now
+//   stretch     a random factor on the current interval (1 when steady)
+//   seeded      1 if a grain starts on this sample, 0 otherwise
+//   fraction    how long ago it should really have started, in samples
+//   until_next  samples until the next seed, if DENSITY is left alone
+//   count       how many grains have been seeded so far
+pub fn seeder(density, dice){
+    let (last_phase, last_stretch, seeded, fraction, until_next, count) = self
+    let hz = rate(density)
+    let steady = density < 0.5
+    let stretch = if (steady || last_stretch == 0) 1 else last_stretch
+    let step = climb(hz, stretch)
+    let phase = if (hz > 0) last_phase + step else last_phase
+
+    // The ramp crossed 1 somewhere between the previous sample and this
+    // one. The overshoot tells us exactly where.
+    let over = phase - 1
+
+    // Draw the length of the next interval. Taking the logarithm of a
+    // uniform random number gives the waiting times of events that happen
+    // "at random", like raindrops.
+    let next_stretch = if (steady) 1 else -1 / log_one_minus(0.1 + 0.9 * dice)
+
+    if (phase < 1) {
+        (phase, stretch, 0, 0, 0, count)
+    } else {
+        let next_step = climb(hz, next_stretch)
+        (over, next_stretch, 1, over / step, (1 - over) / next_step, count + 1)
+    }
+}

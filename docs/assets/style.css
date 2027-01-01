@@ -386,7 +386,6 @@ pre.code:not([data-item])::before { content: attr(data-src); }
 
 .tok-c { color: var(--ink-2); font-style: italic; }
 .tok-k { color: var(--s1); }
-.tok-t { color: var(--accent); }
 .tok-n { color: var(--s2); }
 .tok-s { color: var(--s2); }
 .tok-f { font-weight: 700; }

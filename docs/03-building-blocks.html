@@ -26,22 +26,15 @@
 <figcaption><b>A lazy follower.</b> A small coefficient makes the output slow to react: the jitter disappears and the jumps turn into ramps. A coefficient of 1 follows the input exactly.</figcaption>
 </figure>
 
-<pre class="code" data-src="rust/src/basics.rs" data-item="pub struct OnePole"><code>/// The simplest low-pass filter: every sample, move a fraction of the way
-/// from where we are to where the input is.
-///
-/// A `coefficient` of 1.0 follows the input exactly (no filtering);
-/// a small coefficient follows it lazily (a lot of smoothing).
-#[derive(Default)]
-pub struct OnePole {
-    state: f32,
+<pre class="code" data-src="examples/basics.mmm" data-item="pub fn one_pole("><code>// The simplest low-pass filter: every sample, move a fraction of the way
+// from where we are (self) to where the input is.
+//
+// An amount of 1 follows the input exactly (no filtering);
+// a small amount follows it lazily (a lot of smoothing).
+pub fn one_pole(input, amount){
+    self + amount * (input - self)
 }</code></pre>
 
-<pre class="code" data-src="rust/src/basics.rs" data-item="impl OnePole"><code>impl OnePole {
-    pub fn process(&amp;mut self, input: f32, coefficient: f32) -&gt; f32 {
-        self.state += coefficient * (input - self.state);
-        self.state
-    }
-}</code></pre>
 
 <p>That one line of arithmetic does a surprising number of jobs in Beads:</p>
 
@@ -53,17 +46,10 @@ pub struct OnePole {
 
 <p>Turn it upside down and you get the opposite filter. Whatever the smoother keeps is the slow part of the signal; subtract that from the input and only the fast part is left. That is a <dfn>high-pass filter</dfn>. Beads uses one to remove any constant offset from the feedback loop, since an offset going round a loop would build up.</p>
 
-<pre class="code" data-src="rust/src/basics.rs" data-item="impl DcBlocker"><code>impl DcBlocker {
-    pub fn new(cutoff_hz: f32, sample_rate: f32) -&gt; Self {
-        Self {
-            slow_part: OnePole::default(),
-            coefficient: (TAU * cutoff_hz / sample_rate).min(1.0),
-        }
-    }
-
-    pub fn process(&amp;mut self, input: f32) -&gt; f32 {
-        input - self.slow_part.process(input, self.coefficient)
-    }
+<pre class="code" data-src="examples/basics.mmm" data-item="pub fn dc_block("><code>// Removes a constant offset ("DC") from a signal: low-pass it to find the
+// slow-moving part, then subtract that part.
+pub fn dc_block(input, cutoff_hz){
+    input - one_pole(input, 2 * PI() * cutoff_hz / samplerate)
 }</code></pre>
 
 <h2>The soft clipper</h2>
@@ -77,16 +63,11 @@ pub struct OnePole {
 <figcaption><b>Cutting versus bending.</b> Left: the rule each clipper applies. Right: what the rule does to a sine wave that is too loud. The dotted vertical lines mark how far the input swings.</figcaption>
 </figure>
 
-<pre class="code" data-src="rust/src/basics.rs" data-item="pub fn soft_clip("><code>/// Squash a signal so that it never exceeds -1..+1, bending gently instead
-/// of cutting off flat. This is what gives the tape settings their warmth.
-pub fn soft_clip(x: f32) -&gt; f32 {
-    if x &lt; -3.0 {
-        -1.0
-    } else if x &gt; 3.0 {
-        1.0
-    } else {
-        x * (27.0 + x * x) / (27.0 + 9.0 * x * x)
-    }
+<pre class="code" data-src="examples/basics.mmm" data-item="pub fn soft_clip("><code>// Squash a signal so that it never exceeds -1..+1, bending gently instead
+// of cutting off flat. This is what gives the tape settings their warmth.
+pub fn soft_clip(x){
+    let y = clamp(x, -3, 3)
+    y * (27 + y * y) / (27 + 9 * y * y)
 }</code></pre>
 
 <div class="callout beads">
@@ -100,34 +81,22 @@ pub fn soft_clip(x: f32) -&gt; f32 {
 
 <p>The tracking is deliberately lopsided: it reacts to a rise quickly, so loud peaks are caught, and lets go slowly, so the volume does not flutter up and down with every cycle of the wave.</p>
 
-<pre class="code" data-src="rust/src/basics.rs" data-item="impl Limiter"><code>impl Limiter {
-    /// `release` is how fast the tracked level falls back, per sample.
-    pub fn new(release: f32, ceiling: f32) -&gt; Self {
-        Self {
-            peak: 0.5,
-            smoothed_peak: 0.5,
-            release,
-            ceiling,
-        }
-    }
-
-    /// Feed the current loudness, get back the gain to multiply by.
-    pub fn gain(&amp;mut self, level: f32) -&gt; f32 {
-        let level = level.abs().min(40.0);
-        follow(&amp;mut self.peak, level, 0.1, self.release);
-        follow(&amp;mut self.smoothed_peak, self.peak, 0.5, self.release);
-        if self.smoothed_peak &lt;= self.ceiling {
-            1.0
-        } else {
-            self.ceiling / self.smoothed_peak
-        }
-    }
+<pre class="code" data-src="examples/basics.mmm" data-item="pub fn limiter("><code>// Turns the volume down when the signal gets too loud.
+//
+// It tracks how loud the signal has recently been (rising fast, falling
+// slowly), and when that level is above the ceiling it returns a gain
+// below 1 that brings the level back to the ceiling. `release` is how fast
+// the tracked level falls back, per sample.
+pub fn limiter(level, release, ceiling){
+    let peak = follow(min(abs(level), 40), 0.1, release)
+    let smoothed = follow(peak, 0.5, release)
+    if (smoothed &gt; ceiling) ceiling / smoothed else 1
 }</code></pre>
 
-<pre class="code" data-src="rust/src/basics.rs" data-item="fn follow("><code>/// Like a one-pole filter, but with different speeds for going up and down.
-fn follow(state: &amp;mut f32, target: f32, up: f32, down: f32) {
-    let error = target - *state;
-    *state += error * if error &gt; 0.0 { up } else { down };
+<pre class="code" data-src="examples/basics.mmm" data-item="fn follow("><code>// Like a one-pole filter, but with different speeds for going up and down.
+fn follow(target, up, down){
+    let error = target - self
+    self + error * (if (error &gt; 0) up else down)
 }</code></pre>
 
 <div class="callout beads">
@@ -163,11 +132,11 @@ fn follow(state: &amp;mut f32, target: f32, up: f32, down: f32) {
 <figcaption><b>Two ways from 0 to 1.</b> Both take the same time. The S-curve on the right is called smoothstep.</figcaption>
 </figure>
 
-<pre class="code" data-src="rust/src/basics.rs" data-item="pub fn smoothstep("><code>/// An S-shaped curve from 0 to 1 that starts and ends flat.
-/// Used for every fade that must not click.
-pub fn smoothstep(x: f32) -&gt; f32 {
-    let x = x.clamp(0.0, 1.0);
-    x * x * (3.0 - 2.0 * x)
+<pre class="code" data-src="examples/basics.mmm" data-item="pub fn smoothstep("><code>// An S-shaped curve from 0 to 1 that starts and ends flat.
+// Used for every fade that must not click.
+pub fn smoothstep(x){
+    let t = clamp(x, 0, 1)
+    t * t * (3 - 2 * t)
 }</code></pre>
 
 <p>You will meet smoothstep in the grain's volume curve, in the cross-fade that hides the seam when recording resumes after a freeze, in the fade that protects grains near the write head, and in the switch to delay mode.</p>

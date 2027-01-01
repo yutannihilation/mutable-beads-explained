@@ -1,0 +1,15 @@
+// grains-sparse.mmm -- four grains per second (chapter 4).
+//
+// Listen: mimium-cli examples/grains-sparse.mmm
+
+use beads::*
+use pluck::*
+
+fn dsp(){
+    beads({
+        input = plucked_phrase(6),
+        density = steady(4),
+        size = seconds_long(0.12),
+        ..
+    })
+}

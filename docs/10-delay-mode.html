@@ -96,20 +96,23 @@
 <figcaption><b>Two heads taking turns.</b> Top: each head creeps along the tape, then jumps back. Bottom: each head's volume. Hover across a jump in the top panel and read off that head's volume in the bottom one.</figcaption>
 </figure>
 
-<pre class="code" data-src="rust/src/pitch_shifter.rs" data-item="pub fn process("><code>/// Read from `line` about `delay` samples back, shifted by `ratio`
-/// (2.0 = an octave up, 0.5 = an octave down).
-pub fn process(&amp;mut self, line: &amp;DelayLine, delay: f64, ratio: f64) -&gt; f32 {
-    // Each sample, the heads drift by the difference in speed.
-    self.sweep = (self.sweep + ratio - 1.0).rem_euclid(self.window);
-
-    let half = self.window / 2.0;
-    let base = (delay + half).max(self.window + 3.0);
-    let head_1 = line.read(base - self.sweep);
-    let head_2 = line.read(base - (self.sweep + half) % self.window);
+<pre class="code" data-src="examples/shifter.mmm" data-item="pub fn rotary_shift("><code>// Changes pitch without changing speed: reads about `distance` samples
+// back, shifted by `speed` (2 = an octave up, 0.5 = an octave down).
+//
+// A read head that keeps moving towards the write head plays faster, so
+// higher. But it soon runs out of tape. The trick is to use two heads half
+// a window apart, and cross-fade between them: each head is silent at the
+// moment it jumps back to the start of its sweep.
+pub fn rotary_shift(sound, distance, speed, window){
+    let position = sweep(speed, window)
+    let half = window / 2
+    let base = max(distance + half, window + 3)
+    let head_1 = read(sound, base - position)
+    let head_2 = read(sound, base - (position + half) % window)
 
     // A triangle: 0 when head 1 jumps, 1 when it is mid-sweep.
-    let t = (self.sweep / self.window) as f32;
-    let head_1_gain = if t &lt; 0.5 { 2.0 * t } else { 2.0 - 2.0 * t };
+    let t = position / window
+    let head_1_gain = 2 * min(t, 1 - t)
     head_2 + (head_1 - head_2) * head_1_gain
 }</code></pre>
 

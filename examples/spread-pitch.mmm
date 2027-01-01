@@ -1,0 +1,17 @@
+// spread-pitch.mmm -- PITCH attenurandomizer clockwise: every pitch within reach
+// is equally likely (chapter 8).
+//
+// Listen: mimium-cli examples/spread-pitch.mmm
+
+use beads::*
+use pluck::*
+
+fn dsp(){
+    beads({
+        input = plucked_phrase(6),
+        density = steady(12),
+        size = seconds_long(0.3),
+        pitch_spread = 0.5,
+        ..
+    })
+}

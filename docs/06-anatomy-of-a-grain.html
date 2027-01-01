@@ -47,23 +47,49 @@
 <figcaption><b>A grain's birth certificate.</b> Left: what is consulted when a grain is seeded. Right: the seven numbers the grain carries. SIZE feeds two of them, because the left third of the knob means "play backwards".</figcaption>
 </figure>
 
-<pre class="code" data-src="rust/src/grain.rs" data-item="pub struct GrainSpec"><code>/// Everything that is decided at the moment a grain is born. Nothing here
-/// changes for the rest of the grain's life.
-pub struct GrainSpec {
-    /// Where to start reading, in samples behind the write head.
-    pub delay: f32,
-    /// Playback speed. 1 = original pitch, 2 = an octave up, -1 = backwards.
-    pub speed: f32,
-    /// How long the grain lasts, in samples.
-    pub duration: f32,
-    /// The SHAPE knob, 0 to 1.
-    pub shape: f32,
-    /// Overall volume of this grain.
-    pub gain: f32,
-    /// 0 = hard left, 0.5 = centre, 1 = hard right.
-    pub pan: f32,
-    /// How long ago the grain really started, as a fraction of one sample.
-    pub fractional_sample: f32,
+<p>In code, a grain is a function of its own age. <code>hold</code> keeps a number as it was at the moment of birth, and everything else follows from those numbers and from how many samples ago that was. The rest of this chapter explains the lines one by one:</p>
+
+<pre class="code" data-src="examples/grain.mmm" data-item="pub fn grain("><code>// One grain. `born` is 1 for the single sample at which it starts. These
+// seven numbers are taken at that moment and kept for its whole life:
+//
+//   start      where to start reading, in samples behind the write head
+//   speed      1 = original pitch, 2 = an octave up, -1 = backwards
+//   duration   how long the grain lasts, in samples
+//   shape      the SHAPE knob, 0 to 1
+//   gain       overall volume of this grain
+//   pan        0 = hard left, 0.5 = centre, 1 = hard right
+//   fraction   how long ago it really started, as a fraction of a sample
+//
+// `frozen`, `looping`, `settled` and `seam` say what the tape is doing: see
+// `freezing` in tape.mmm.
+//
+// Returns left, right, and 1 as long as the grain has more to play.
+pub fn grain(sound, frozen, looping, settled, seam, born, leave, fade,
+             start, speed, duration, shape, gain, pan, fraction){
+    let age = since(born)
+    let t = age + hold(fraction, born)
+    let (volume, more) = envelope(t, hold(duration, born), hold(shape, born))
+
+    // The write head moves one sample per sample. A read head at speed 1
+    // keeps its distance; a faster one closes the gap.
+    let distance = hold(start, born) - (hold(speed, born) - 1) * (age + 1)
+
+    // Fade out near both ends of the tape, and stop there. While recording,
+    // they meet at the write head; on a frozen tape, where recording stopped.
+    let at_head = (1 - settled) * (1 - clear_of_ends(distance))
+    let fence = if (frozen) 1 else looping
+    let at_seam = fence * (1 - clear_of_ends(distance - seam))
+    let clear = 1 - max(at_head, at_seam)
+
+    let here = started(born) * (1 - stopped(born, clear))
+    let gone = leaving(born, leave, fade)
+    let level = volume * clear * (1 - gone) * hold(gain, born)
+    let out = read(sound, distance) * level * here
+    let playing = if (gone &lt; 1) more * here else 0
+
+    // Pan law: roughly constant loudness as the grain moves across.
+    let side = hold(pan, born)
+    (out * (1 - side) * (1 + side), out * side * (2 - side), playing)
 }</code></pre>
 
 <h2>TIME: where to start</h2>
@@ -81,20 +107,17 @@ pub struct GrainSpec {
 <figcaption><b>The SIZE mapping.</b> The vertical axis is stretched so that each step up is ten times longer. In the shaded third, the grain plays backwards. Lengths are nominal: the shortest grains sound a little longer, as explained below.</figcaption>
 </figure>
 
-<pre class="code" data-src="rust/src/cloud.rs" data-item="pub fn grain_seconds("><code>/// Turn the SIZE knob into a grain length in seconds.
-///
-/// The scale is exponential: equal turns of the knob multiply the length by
-/// equal factors, from 4 s down to a nominal 8 ms (nine halvings). The
-/// envelope's minimum fades make the very shortest grains last a bit longer.
-pub fn grain_seconds(size: f32) -&gt; f32 {
-    let shortness = if size &lt; 1.0 / 3.0 {
-        let u = size * 3.0;
-        u * (2.0 - u)
-    } else {
-        1.0 - 1.5 * (size - 1.0 / 3.0)
-    };
-    let shortness = (1.025 * shortness).min(1.0);
-    MAX_GRAIN_SECONDS * semitones_to_ratio(-108.0 * shortness)
+<pre class="code" data-src="examples/cloud.mmm" data-item="pub fn grain_seconds("><code>// Turn the SIZE knob into a grain length in seconds.
+//
+// The scale is exponential: equal turns of the knob multiply the length by
+// equal factors, from 4 s down to a nominal 8 ms (nine halvings). The
+// envelope's minimum fades make the very shortest grains last a bit longer.
+pub fn grain_seconds(size){
+    let u = size * 3
+    let shortness =
+        if (size &lt; 1 / 3) { u * (2 - u) }
+        else { 1 - 1.5 * (size - 1 / 3) }
+    4 * ratio(-108 * min(1.025 * shortness, 1))
 }</code></pre>
 
 <p>The number 108 in that code is in semitones, and 108 semitones is nine octaves: nine halvings take 4 seconds down to about 8 milliseconds. That is the nominal length. Every envelope has minimum fade times (see SHAPE below), so the very shortest grains actually sound for 10 to 20 milliseconds. The manual gives 30 ms for the shortest setting. Reusing the semitone-to-ratio function for a duration is a typical trick in this codebase. "Multiply by the same factor for each step" is the same operation whether the thing being multiplied is a frequency or a length of time.</p>
@@ -135,36 +158,48 @@ pub fn grain_seconds(size: f32) -&gt; f32 {
 </tbody>
 </table></div>
 
-<pre class="code" data-src="rust/src/envelope.rs" data-item="pub fn start("><code>/// `duration` is in samples. `fractional_sample` is how long ago the
-/// grain really started, as a fraction of one sample (see chapter 7).
-pub fn start(&amp;mut self, duration: f32, shape: f32, fractional_sample: f32, sample_rate: f32) {
-    let sustain = (1.0 - 3.0 * shape).max(0.0);
-    let mut attack = ((shape - 1.0 / 3.0) * 1.5).max(0.0);
-    if attack &lt; 0.5 {
-        attack = attack * attack * attack * 4.0;
-    }
-    let release = (1.0 - attack) * (1.0 - sustain);
+<pre class="code" data-src="examples/grain.mmm" data-item="pub fn envelope("><code>// The volume curve of a grain, t samples after it started. A grain fades in
+// (attack), may hold (sustain), and fades out (release). The single SHAPE
+// knob chooses how the duration is divided among the three:
+//
+//   shape   attack   sustain   release   sounds like
+//   0       0        1         0         a hard-edged slice
+//   1/3     0        0         1         a pluck that decays
+//   2/3     1/2      0         1/2       a smooth bell
+//   1       1        0         0         a reversed swell
+//
+// Returns the volume, and 1 as long as the grain has more to play.
+pub fn envelope(t, duration, shape){
+    let sustain = max(1 - 3 * shape, 0)
+    let rise = max((shape - 1 / 3) * 1.5, 0)
+    let attack = if (rise &lt; 0.5) { rise * rise * rise * 4 } else rise
+    let release = (1 - attack) * (1 - sustain)
 
-    // Even a "square" grain gets a very short fade at each end, so that
-    // it does not click.
-    let min_attack = 0.0005 * sample_rate * (1.0 + 3.0 * sustain);
-    let min_release = 0.010 * sample_rate;
-    let attack_len = (duration * attack).max(min_attack);
-    let sustain_len = (duration * sustain).max(2.0);
-    let release_len = (duration * release).max(min_release);
+    // Even a "square" grain gets a very short fade at each end, so that it
+    // does not click: at least half a millisecond in, and 10 ms out.
+    let shortest_attack = samplerate / 2000 * (1 + 3 * sustain)
+    let attack_len = max(duration * attack, shortest_attack)
+    let sustain_len = max(duration * sustain, 2)
+    let release_len = max(duration * release, samplerate / 100)
+    let release_at = attack_len + sustain_len
+    let end = release_at + release_len
 
-    self.increments = [1.0 / attack_len, 1.0 / sustain_len, 1.0 / release_len];
-    self.smoothness = if attack &lt; 0.5 {
-        2.0 * attack
-    } else {
-        2.0 - 2.0 * attack
-    };
-    self.stage = Stage::Attack;
-    self.phase = self.increments[0] * fractional_sample;
-    self.advance_stage();
+    // 0 = straight lines, 1 = S-curves.
+    let smooth = 2 * min(attack, 1 - attack)
+    let up = clamp(t / attack_len, 0, 1)
+    let down = clamp((end - t) / release_len, 0, 1)
+    let steep = down * down * down * down
+    let fade_in = up + (smoothstep(up) - up) * smooth
+    let fade_out = steep + (smoothstep(down) - steep) * smooth
+
+    let volume =
+        if (t &lt; attack_len) fade_in
+        else if (t &lt; release_at) 1
+        else fade_out
+    (volume, if (t + 1 &lt; end) 1 else 0)
 }</code></pre>
 
-<p>Three details in that code are worth a second look. Even "none" is never quite zero: the shortest fade in is half a millisecond (two milliseconds for the square shape) and the shortest fade out is ten milliseconds, so even the square shape does not click. The fades are straight lines at the extremes and S-curves in the middle, controlled by <code>smoothness</code>. And the fade out is steeper than the fade in when it is not smoothed, which is what makes the pluck shape sound like a pluck.</p>
+<p>Three details in that code are worth a second look. Even "none" is never quite zero: the shortest fade in is half a millisecond (two milliseconds for the square shape) and the shortest fade out is ten milliseconds, so even the square shape does not click. The fades are straight lines at the extremes and S-curves in the middle, controlled by <code>smooth</code>. And the fade out is steeper than the fade in when it is not smoothed, which is what makes the pluck shape sound like a pluck.</p>
 
 <div class="audio-grid">
 <div class="audio"><b>Square</b><span>SHAPE 0.</span><audio controls preload="metadata" src="audio/shape-square.wav"></audio></div>
@@ -175,7 +210,7 @@ pub fn start(&amp;mut self, duration: f32, shape: f32, fractional_sample: f32, s
 
 <div class="callout beads">
 <span class="label">In Beads</span>
-<p>The envelope is <a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/grain_envelope.h"><code>grain_envelope.h</code></a>, and the Rust version follows it closely. The table of shapes above is taken from a comment in that file.</p>
+<p>The envelope is <a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/grain_envelope.h"><code>grain_envelope.h</code></a>, and the Mimium version follows it closely. The firmware steps through the three stages one sample at a time; the model works the volume out directly from the grain's age, which comes to the same thing. The table of shapes above is taken from a comment in that file.</p>
 </div>
 
 <h2>Staying clear of the write head</h2>
@@ -189,88 +224,42 @@ pub fn start(&amp;mut self, duration: f32, shape: f32, fractional_sample: f32, s
 <figcaption><b>Planning a grain's flight.</b> The dashed line is what the knobs ask for. If it would dip into the shaded area, beyond the write head, the grain is started further back so that it arrives at the write head just as it ends. Tick FREEZE: the write head stops, so now even a grain at normal pitch moves along the tape.</figcaption>
 </figure>
 
-<pre class="code" data-src="rust/src/grain.rs" data-item="pub fn start("><code>pub fn start(&amp;mut self, line: &amp;DelayLine, spec: GrainSpec, sample_rate: f32) {
-    let capacity = line.len() as f32;
-    let mut delay = spec.delay;
-    let mut duration = spec.duration;
+<pre class="code" data-src="examples/cloud.mmm" data-item="pub fn keep_on_tape("><code>// Plan a grain so that its read head stays on the tape for its whole life.
+// Returns where to start and how long to last, both in samples.
+pub fn keep_on_tape(distance, speed, duration, fraction, frozen){
+    // The write head moves forward one sample per sample. A grain playing
+    // at speed 1 moves at the same pace, so it stays the same distance
+    // behind. Only the *difference* in speed matters: a faster grain closes
+    // the gap, a slower or reversed one falls behind.
+    let closing = speed - (if (frozen) 0 else 1)
+    let start = distance - fraction * closing
+    let longest = if (closing == 0) duration else tape_len() / abs(closing)
+    let length = min(duration, longest)
+    let travel = length * closing
 
-    // The write head moves forward one sample per sample. A grain
-    // playing at speed 1 moves at the same pace, so it stays the same
-    // distance behind. Only the *difference* in speed matters: a faster
-    // grain closes the gap, a slower or reversed one falls behind.
-    let closing_speed = spec.speed - if line.is_frozen() { 0.0 } else { 1.0 };
-    delay -= spec.fractional_sample * closing_speed;
-
-    if closing_speed != 0.0 {
-        duration = duration.min(capacity / closing_speed.abs());
-    }
-    if closing_speed &gt; 0.0 {
-        // Start far enough back that we never catch up with the write head.
-        delay = delay.max(duration * closing_speed);
-    } else if closing_speed &lt; 0.0 {
-        // Start near enough that we never fall off the far end.
-        delay = delay.min(capacity + duration * closing_speed);
-    }
-
-    self.delay = delay as f64;
-    self.speed = spec.speed as f64;
-
-    // Pan law: roughly constant loudness as the grain moves across.
-    let pan = spec.pan;
-    self.gain_left = (1.0 - pan) * (1.0 + pan) * spec.gain;
-    self.gain_right = pan * (2.0 - pan) * spec.gain;
-
-    self.envelope
-        .start(duration, spec.shape, spec.fractional_sample, sample_rate);
-    self.steal_gain = 1.0;
-    self.steal_step = 0.0;
+    // Start far enough back that we never catch up with the write head, or
+    // near enough that we never fall off the far end.
+    let safe =
+        if (closing &gt; 0) max(start, travel)
+        else min(start, tape_len() + travel)
+    (safe, length)
 }</code></pre>
 
 <p>A consequence you can hear: turning <span class="knob">PITCH</span> up with <span class="knob">TIME</span> at minimum makes long grains lag noticeably behind your playing: they have no choice but to start further back.</p>
 
 <p>The plan covers what was known at birth. As a last line of defence, every grain also checks where it is on each sample. Within 256 samples of either end of the buffer its volume is faded down, and if it does reach the end it stops.</p>
 
-<pre class="code" data-src="rust/src/grain.rs" data-item="pub fn render("><code>/// Produce this grain's contribution to the left and right outputs for
-/// one sample, and move its replay head.
-pub fn render(&amp;mut self, line: &amp;DelayLine) -&gt; (f32, f32) {
-    if self.is_done() {
-        return (0.0, 0.0);
-    }
-
-    // Move the replay head. The write head has just advanced by one
-    // sample too, unless the buffer is frozen.
-    self.delay -= self.speed;
-    if !line.is_frozen() {
-        self.delay += 1.0;
-    }
-
-    // Stop if the grain has run into either end of the tape.
-    let capacity = line.len() as f64;
-    if self.delay &lt; 0.0 || self.delay &gt;= capacity {
-        self.steal_gain = 0.0;
-        return (0.0, 0.0);
-    }
-
-    // Fade out near the ends, so that stopping there is silent.
-    let distance_to_end = self.delay.min(capacity - self.delay);
-    let edge_fade = smoothstep((distance_to_end / HEAD_SAFETY_ZONE) as f32);
-
-    self.steal_gain -= self.steal_step;
-    let volume = self.envelope.next_value() * self.steal_gain.max(0.0) * edge_fade;
-    let sample = line.read(self.delay) * volume;
-    (sample * self.gain_left, sample * self.gain_right)
-}</code></pre>
 
 <div class="callout beads">
 <span class="label">In Beads</span>
-<p>Both functions mirror <a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/delay_grain.h"><code>delay_grain.h</code></a>. The firmware calls the closing speed <code>consumption_speed</code>. It also defines several other things a head could do on reaching the end (wrap around, bounce back, stutter), but grains use the simplest: stop.</p>
+<p>This calculation, and the way <code>grain</code> moves its head, mirror <a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/delay_grain.h"><code>delay_grain.h</code></a>. The firmware calls the closing speed <code>consumption_speed</code>. It also defines several other things a head could do on reaching the end (wrap around, bounce back, stutter), but grains use the simplest: stop.</p>
 </div>
 
 <h2>Gain and pan</h2>
 
 <p>The last two numbers place the grain in the mix. Its gain is reduced when many grains overlap, so that a dense cloud is not deafening (<a href="07-seeding-grains.html">chapter 7</a>). Its pan position is the centre unless something about the grains is randomised, in which case each grain gets its own random place between left and right (<a href="08-randomization.html">chapter 8</a>).</p>
 
-<p>The two lines that turn a pan position into a left and a right volume are in <code>start</code> above. They are curved, so a grain in the centre is at 75% in each speaker, not 50%. With a straight-line rule, sounds in the middle would seem quieter than sounds at the sides.</p>
+<p>The line that turns a pan position into a left and a right volume is the last one of <code>grain</code>, near the top of this page. It is curved, so a grain in the centre is at 75% in each speaker, not 50%. With a straight-line rule, sounds in the middle would seem quieter than sounds at the sides.</p>
 
 <h2>What to remember</h2>
 

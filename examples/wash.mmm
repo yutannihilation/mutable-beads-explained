@@ -1,0 +1,58 @@
+// wash.mmm -- the reverb at the end of the chain (chapter 9).
+// (Mimium's own library already has a module called reverb.)
+//
+// Firmware counterpart: beads/dsp/fx/reverb.h. The structure is the same
+// (four smearing stages, then two cross-fed loops) and so are the delay
+// times; the slow modulation of those times is left out to keep it short.
+
+use basics::*
+
+// What goes round inside an all-pass stage. Returns what is stored now, and
+// what was stored `len` samples before the *next* sample.
+fn smear(input, amount, len){
+    let (last_stored, old) = self
+    let stored = input + amount * old
+    (stored, delay(2700, stored, len - 1))
+}
+
+// An all-pass stage: every frequency passes at the same volume, but a
+// single click comes out as a string of fading echoes. Chaining several of
+// these, with different lengths, smears a sound into a wash.
+pub fn all_pass(input, amount, len){
+    let (stored, next_old) = smear(input, amount, len)
+    let old = mem(next_old)
+    old - amount * stored
+}
+
+// Two loops feed each other. Each trip round a loop makes the sound quieter
+// (decay) and duller (the one-pole filter), like a real room.
+fn two_loops(input, decay){
+    let (last_a, last_b, old_a, old_b) = self
+    let into_a = one_pole(input + old_b * decay, 0.6)
+    let into_b = one_pole(input + old_a * decay, 0.6)
+    let a = all_pass(all_pass(into_a, -0.625, 2182), 0.625, 2690)
+    let b = all_pass(all_pass(into_b, 0.625, 2525), -0.625, 2197)
+    (a, b, delay(4500, a, 4459), delay(6300, b, 6260))
+}
+
+// `amount` is the reverb knob, 0 to 1. One knob sets both how much signal
+// is sent into the reverb and how long the tail lasts.
+pub fn wash(left, right, amount){
+    let wet = amount * amount * 0.9
+    let decay = 0.3 + 0.6 * amount * amount * amount
+    let input_gain = 0.2 * (1 - 333 / 1000 * decay)
+    let s = wet * (2 - wet)
+    let send = s * (2 - s) * input_gain
+
+    // 1. Smear the input through four all-pass stages.
+    let smear_1 = all_pass((left + right) * send, 0.625, 150)
+    let smear_2 = all_pass(smear_1, 0.625, 214)
+    let smear_3 = all_pass(smear_2, 0.625, 319)
+    let smear_4 = all_pass(smear_3, 0.625, 527)
+
+    // 2. Let it go round the two loops, one for each side.
+    let (a, b, old_a, old_b) = two_loops(smear_4, decay)
+    let dry_gain = (1 - wet) * (1 + wet)
+    let wet_gain = 0.4 / input_gain
+    (left * dry_gain + a * wet_gain, right * dry_gain + b * wet_gain)
+}

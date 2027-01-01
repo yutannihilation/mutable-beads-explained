@@ -55,19 +55,26 @@
 <figcaption><b>The tape, live.</b> Top: the recording scrolls left as new sound arrives at the write head on the right. Each blue line is a replay head; its dot swells and shrinks with the grain's envelope. Bottom: every grain as a hump on a timeline. Try PITCH at +12 and watch the heads creep right.</figcaption>
 </figure>
 
-<p>Adding the grains up is as simple as it sounds. Each grain reports what it plays for this sample, and the results are summed:</p>
+<p>Adding the grains up is as simple as it sounds. Each grain reports what it plays for this sample, and the results are summed.</p>
 
-<pre class="code" data-src="rust/src/cloud.rs" data-item="pub fn render("><code>/// Add up what every grain plays for this sample.
-pub fn render(&amp;mut self, line: &amp;DelayLine) -&gt; (f32, f32) {
-    let mut left = 0.0;
-    let mut right = 0.0;
-    for grain in &amp;mut self.grains {
-        let (l, r) = grain.render(line);
-        left += l;
-        right += r;
+<p>The code for it looks stranger than it is. Nobody wants to type 32 nearly identical lines, so this function types them. It is a <dfn>macro</dfn>: it runs once, before there is any sound, and what it produces is more code. The pieces after a backtick are that code, and a dollar sign marks a gap to be filled in.</p>
+
+<pre class="code" data-src="examples/cloud.mmm" data-item="fn grains("><code>// Writes out `n` grains and adds them up. This runs once, before any sound
+// is made: it is the same as typing add(grain(...), add(grain(...), ...)).
+//
+// Seeds go to the grains in turn: this one to number `slot`. At the same
+// moment `next_slot` is told to leave, so that its place is silent by the
+// time it is needed.
+fn grains(n, seeded, slot, next_slot, one_grain){
+    if (n &gt; 0) {
+        let me = n - 1 |&gt; lift
+        let born = `($seeded &amp;&amp; $slot == $me)
+        let leave = `($seeded &amp;&amp; $next_slot == $me)
+        `(add($(one_grain(born, leave)),
+              $(grains(n - 1, seeded, slot, next_slot, one_grain))))
+    } else {
+        `((0, 0, 0))
     }
-    self.samples_since_last_seed += 1;
-    (left, right)
 }</code></pre>
 
 <div class="audio-grid">

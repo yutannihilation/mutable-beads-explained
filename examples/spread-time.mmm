@@ -1,0 +1,18 @@
+// spread-time.mmm -- TIME attenurandomizer clockwise: each grain comes from a
+// different moment, 0.6 to 2.6 seconds back (chapter 8).
+//
+// Listen: mimium-cli examples/spread-time.mmm
+
+use beads::*
+use pluck::*
+
+fn dsp(){
+    beads({
+        input = plucked_phrase(8),
+        density = steady(12),
+        size = seconds_long(0.3),
+        time = seconds_back(1.2),
+        time_spread = 0.5,
+        ..
+    })
+}

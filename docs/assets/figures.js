@@ -5,7 +5,7 @@
   "use strict";
 
   // ------------------------------------------------------------------------
-  // Shared maths (the same formulas as the Rust model)
+  // Shared maths (the same formulas as the Mimium model)
   // ------------------------------------------------------------------------
   const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
   const smoothstep = (x) => {

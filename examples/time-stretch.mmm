@@ -1,0 +1,25 @@
+// time-stretch.mmm -- record 2.4 seconds, freeze, then walk through the
+// recording slowly (chapter 4).
+//
+// Listen: mimium-cli examples/time-stretch.mmm
+
+use basics::*
+use beads::*
+use pluck::*
+
+fn dsp(){
+    let t = now / samplerate
+    let stretching = t >= 2.4
+    // Walk from the start of the recording to its end, slowly.
+    let back = 2.4 * (1 - (t - 2.4) / 7.6)
+    beads({
+        input = plucked_phrase(4),
+        freeze = if (stretching) 1 else 0,
+        density = if (stretching) random(40) else no_grains(),
+        size = seconds_long(0.12),
+        time = if (stretching) seconds_back(back) else 0,
+        // Glide from the plain sound to the grains over 50 ms.
+        dry_wet = clamp(1 - (2.4 - t) / 0.05, 0, 1),
+        ..
+    })
+}

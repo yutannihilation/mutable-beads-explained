@@ -1,0 +1,117 @@
+// beads.mmm -- everything wired together (chapter 9 shows the whole signal
+// path), and the knob positions for values people actually think in.
+//
+// Firmware counterparts: beads/dsp/processor.cc and
+// beads/dsp/granular_processor.h.
+
+use math::*
+use basics::*
+use tape::*
+use seeder::*
+use cloud::*
+use quality::*
+use wash::*
+
+// Mix the previous output back into the input, and keep the sum under
+// control. How that is done is what gives each quality setting its
+// character.
+fn mix_in_feedback(input, last_wet, feedback, quality){
+    let drive = feedback_drive(quality)
+    let back = if (drive == 0) feedback * feedback * 3 else feedback * 3 / drive
+    let sum = input + last_wet * back
+    let limited = sum * limiter(sum, 1 / samplerate, 0.95)
+
+    // Bright digital stops here: the limiter turns the volume down if the
+    // sum grows too large. Clean. The other settings also push the sum
+    // through a soft clipper, the harder the more feedback there is. Warm,
+    // then grungy.
+    let pushed = soft_clip(limited * drive)
+    if (drive == 0) limited else input + feedback * (pushed - input)
+}
+
+// The granular engine: everything between the input and the wet signal.
+fn engine(input, feedback, quality, freeze,
+          density, time, size, shape, pitch,
+          time_spread, size_spread, shape_spread, pitch_spread){
+    // self is the grains' output one sample ago. It goes back in without
+    // its constant offset, and with some treble removed.
+    let (left, right, playing) = self
+    let centred = dc_block(0.5 * (left + right), 40)
+    let last_wet = one_pole(centred, feedback_brightness(quality))
+
+    // 1. Mix in the feedback.  2. Record.  3. Let the grains play.
+    let mixed = mix_in_feedback(input, last_wet, feedback, quality)
+    let (frozen, looping, settled, seam, left) = freezing(freeze)
+    let sound = record(store(mixed, quality), looping)
+    cloud(sound, frozen, looping, settled, seam,
+          density, time, size, shape, pitch,
+          time_spread, size_spread, shape_spread, pitch_spread)
+}
+
+// The front panel. Every knob has a default, so a patch names only the ones
+// it turns: beads({input = x, density = 0.8, pitch = 7, ..})
+pub fn beads(input, time=0, size=0.6, shape=0.66, pitch=0,
+             density=0.3, feedback=0, dry_wet=1, reverb=0,
+             freeze=0, quality=0,
+             time_spread=0, size_spread=0, shape_spread=0, pitch_spread=0){
+    let (grains_left, grains_right, playing) =
+        engine(input, feedback, quality, freeze,
+               density, time, size, shape, pitch,
+               time_spread, size_spread, shape_spread, pitch_spread)
+
+    // 4. Blend the untouched input with the grains.
+    let dry = colour_dry(input, quality) * (1 - dry_wet) * (1 + dry_wet) * 0.75
+    let wet_gain = dry_wet * (2 - dry_wet) * 1.5
+    let mix_left = dry + grains_left * wet_gain
+    let mix_right = dry + grains_right * wet_gain
+
+    // 5. Tape wobble, on the cassette setting only.
+    let (wobbly_left, wobbly_right) = wow_and_flutter(mix_left, mix_right)
+    let left = if (quality == 3) wobbly_left else mix_left
+    let right = if (quality == 3) wobbly_right else mix_right
+
+    // 6. Reverb, with a limiter on each side of it.
+    let before = limiter(max(abs(left), abs(right)), 1 / (4 * samplerate), 0.9)
+    let (room_left, room_right) = wash(left * before, right * before, reverb)
+    let loudest = max(abs(room_left), abs(room_right))
+    let after = limiter(loudest, 1 / (6 * samplerate), 0.9)
+    (room_left * after, room_right * after)
+}
+
+// ------------------------------- knob positions for familiar quantities ----
+
+// The DENSITY position that seeds `hz` grains per second, steadily.
+pub fn steady(hz){
+    log2(max_seed_hz() / hz) / 16
+}
+
+// The DENSITY position that seeds about `hz` grains per second, randomly.
+pub fn random(hz){
+    1 - log2(0.5 * max_seed_hz() / hz) / 16
+}
+
+// The DENSITY position that seeds nothing: 12 o'clock.
+pub fn no_grains(){
+    0.5
+}
+
+// The TIME position that reaches `seconds` back into the recording.
+pub fn seconds_back(seconds){
+    seconds * samplerate / tape_len()
+}
+
+// How far the SIZE mapping must be pushed towards "short" for a grain of
+// `seconds` (the inverse of grain_seconds).
+fn shortness(seconds){
+    log2(4 / seconds) / 9 / 1.025
+}
+
+// The SIZE position for a forward grain lasting `seconds`.
+pub fn seconds_long(seconds){
+    1 / 3 + (1 - shortness(seconds)) / 1.5
+}
+
+// The SIZE position for a reversed grain lasting `seconds`.
+pub fn seconds_reversed(seconds){
+    (1 - sqrt(1 - shortness(seconds))) / 3
+}

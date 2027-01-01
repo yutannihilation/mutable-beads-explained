@@ -81,11 +81,40 @@
 <p>Blocks arrive 4,000 times a second, so a block is 12 samples at 48 kHz, 8 at 32 kHz and 6 at 24 kHz (<a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/beads.cc"><code>beads.cc</code></a>, <code>kBlockRate</code>). Knobs and control voltages (the signals other modules send to turn a knob for you) are read once per block. The audio arithmetic still happens for every single sample.</p>
 </div>
 
-<p>The Rust model in this repository skips blocks entirely to stay readable. Its central function takes one input sample and the current knob positions, and returns one sample each for left and right:</p>
+<h2>Reading the code</h2>
 
-<pre class="code" data-src="rust/src/beads.rs (signature only)"><code>pub fn process(&amp;mut self, input: f32, knobs: &amp;Knobs) -&gt; (f32, f32)</code></pre>
+<p>The chapters ahead show short pieces of a working model of Beads. It is written in <a href="https://mimium.org/en/">Mimium</a>, a small language made for sound, in which an effect really is a function that hands back one sample at a time. The model skips blocks entirely to stay readable. You can follow the excerpts without having seen Mimium before; here is a whole program, except for the two lines at the top that load the model:</p>
 
-<p>The rest of this site is about what goes on inside that function.</p>
+<pre class="code" data-src="examples/grains-dense.mmm" data-item="fn dsp("><code>fn dsp(){
+    beads({
+        input = plucked_phrase(6),
+        density = steady(40),
+        size = seconds_long(0.15),
+        ..
+    })
+}</code></pre>
+
+<p>Mimium calls <code>dsp</code> once for every sample. What it returns goes to the speakers: one number for the left, one for the right. <code>beads</code> is the model, and the names in braces are its knobs. The two dots at the end mean "leave the other knobs where they are".</p>
+
+<p>A few words come up again and again:</p>
+
+<div class="table-wrap"><table>
+<thead><tr><th>In the code</th><th>What it means</th></tr></thead>
+<tbody>
+<tr><td><code>self</code></td><td>What this same function returned one sample ago. This is how a function remembers something.</td></tr>
+<tr><td><code>delay(size, x, age)</code></td><td>What <code>x</code> was <code>age</code> samples ago. <code>size</code> has to be larger than any <code>age</code> you ask for.</td></tr>
+<tr><td><code>mem(x)</code></td><td>What <code>x</code> was one sample ago.</td></tr>
+<tr><td><code>now</code>, <code>samplerate</code></td><td>How many samples have gone by since the start, and how many there are in a second.</td></tr>
+<tr><td><code>let (a, b) = f(x)</code></td><td>A function can return several numbers at once. This gives each of them a name.</td></tr>
+</tbody>
+</table></div>
+
+<p>Here is <code>self</code> at work. This function counts how many samples ago something last happened. When <code>trigger</code> is 1 it starts again from 0; on every other sample it returns one more than it did last time:</p>
+
+<pre class="code" data-src="examples/basics.mmm" data-item="pub fn since("><code>// How many samples ago the last trigger was.
+pub fn since(trigger){
+    if (trigger) 0 else self + 1
+}</code></pre>
 
 <h2>What to remember</h2>
 

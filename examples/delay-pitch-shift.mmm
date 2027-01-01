@@ -1,0 +1,20 @@
+// delay-pitch-shift.mmm -- an echo whose repeats are pitch-shifted. The
+// shifted sound is fed back, so every repeat is an octave higher than the
+// one before (chapter 10).
+//
+// Listen: mimium-cli examples/delay-pitch-shift.mmm
+
+use shifter::*
+use pluck::*
+
+// Returns what goes onto the tape, and what you hear.
+fn shifted_echo(input, time, speed, feedback){
+    let (written, heard) = self
+    let shifted = rotary_shift(written, time, speed, 2048)
+    (input + feedback * shifted, input + shifted)
+}
+
+fn dsp(){
+    let (written, heard) = shifted_echo(plucked_phrase(3), 0.35 * samplerate, 2, 0.6)
+    (0.7 * heard, 0.7 * heard)
+}

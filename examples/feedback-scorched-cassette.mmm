@@ -1,0 +1,19 @@
+// feedback-scorched-cassette.mmm -- the same feedback, dull and distorted (chapter 9).
+//
+// Listen: mimium-cli --config examples/rate24000.toml examples/feedback-scorched-cassette.mmm
+
+use beads::*
+use pluck::*
+
+fn dsp(){
+    beads({
+        input = plucked_phrase(3),
+        quality = 3,
+        density = steady(6),
+        size = seconds_long(0.3),
+        time = seconds_back(0.4),
+        feedback = 0.78,
+        dry_wet = 0.5,
+        ..
+    })
+}

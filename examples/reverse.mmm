@@ -1,0 +1,15 @@
+// reverse.mmm -- grains played backwards (chapter 6).
+//
+// Listen: mimium-cli examples/reverse.mmm
+
+use beads::*
+use pluck::*
+
+fn dsp(){
+    beads({
+        input = plucked_phrase(6),
+        density = steady(4),
+        size = seconds_reversed(0.4),
+        ..
+    })
+}

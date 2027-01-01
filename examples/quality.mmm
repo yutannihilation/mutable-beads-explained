@@ -1,0 +1,98 @@
+// quality.mmm -- the four recording qualities (chapters 5 and 9).
+//
+//   0  bright digital      48 kHz, 16 bits
+//   1  cold digital        32 kHz, 12 bits
+//   2  sunny tape          24 kHz, 12 bits
+//   3  scorched cassette   24 kHz,  8 bits
+//
+// The sample rate belongs to the whole program, so it is not chosen here
+// but on the command line: --config rate24000.toml.
+//
+// Firmware counterparts: beads/dsp/mu_law.h, beads/dsp/delay_line.h (how
+// samples are stored), beads/dsp/granular_processor.h (the feedback
+// colouring) and beads/dsp/fx/wow_and_flutter.h.
+
+use math::*
+use basics::*
+
+// Round a -1..+1 sample to the nearest value an integer with `bits` bits
+// can hold.
+pub fn quantize(x, bits){
+    let steps = 2 ^ (bits - 1)
+    clamp(round(x * steps), -1 * steps, steps - 1) / steps
+}
+
+// Squeeze a sample into 8 bits using mu-law companding, and undo it again:
+// quiet sounds get fine steps, loud sounds get coarse ones. (The firmware
+// uses the classic telephone G.711 table; this is the smooth curve that
+// table approximates.)
+pub fn mu_law(x){
+    let size = min(abs(x), 1)
+    let sign = if (x < 0) { -1 } else 1
+    let code = round(127 * log(1 + 255 * size) / log(256))
+    sign * (256 ^ (code / 127) - 1) / 255
+}
+
+// What a sample turns into after being stored on the tape and read back.
+// The real module packs integers into memory; we get the same sound by
+// rounding the value and keeping it as an ordinary number.
+pub fn store(x, quality){
+    if (quality == 0) quantize(x, 16)
+    else if (quality == 3) mu_law(x)
+    else quantize(x, 12)
+}
+
+// The dry signal is degraded too, so dry and wet match in character.
+// Cold digital uses 13 bits: one finer than the recording itself.
+pub fn colour_dry(x, quality){
+    if (quality == 1) quantize(x, 13)
+    else if (quality == 3) mu_law(x)
+    else x
+}
+
+// How much treble survives each trip round the feedback loop
+// (1 would keep all of it).
+pub fn feedback_brightness(quality){
+    if (quality == 0) 0.999
+    else if (quality == 3) 0.75
+    else 0.9
+}
+
+// How hard the feedback loop is driven into soft clipping. 0 means the
+// loop stays clean and relies on the limiter alone.
+pub fn feedback_drive(quality){
+    if (quality == 0) 0
+    else if (quality == 3) 1.75
+    else 1.3
+}
+
+// --------------------------------------------------------- tape wobble ----
+
+// Goes from 0 to 1 and starts over, `hz` times per second.
+fn turn(hz){
+    (self + hz / samplerate) % 1
+}
+
+// A slow wave that swings between 0 and 1.
+fn sway(hz){
+    0.5 + 0.5 * sin(2 * PI() * turn(hz))
+}
+
+// Read a short delay between two samples, by drawing a straight line.
+fn wobble(input, distance){
+    let whole = ceil(distance)
+    let a = delay(140, input, whole - 1)
+    let b = delay(140, input, whole - 2)
+    a + (b - a) * (whole - distance)
+}
+
+// The slow pitch wobble of a worn cassette: a very short delay whose length
+// drifts up and down. Because a moving read head changes pitch, the sound
+// goes slightly sharp and flat.
+pub fn wow_and_flutter(left, right){
+    // Wow is slow and deep, flutter is faster and shallow.
+    let distance = 2 + 105 * sway(0.23) + 17 * sway(1.99)
+    // A little treble loss, as on real tape.
+    (one_pole(wobble(left, distance), 0.95),
+     one_pole(wobble(right, distance), 0.95))
+}

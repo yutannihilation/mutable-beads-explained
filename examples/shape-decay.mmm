@@ -1,0 +1,16 @@
+// shape-decay.mmm -- SHAPE 1/3: plucks that die away (chapter 6).
+//
+// Listen: mimium-cli examples/shape-decay.mmm
+
+use beads::*
+use pluck::*
+
+fn dsp(){
+    beads({
+        input = plucked_phrase(5),
+        density = steady(3),
+        size = seconds_long(0.25),
+        shape = 1 / 3,
+        ..
+    })
+}
