@@ -77,15 +77,15 @@ pub fn echo(input, time, feedback){
 </figure>
 
 <div class="audio-grid">
-<div class="audio"><b>The test sound</b><span>A plucked arpeggio. Every other example starts from this.</span><audio controls preload="metadata" src="audio/source.wav"></audio></div>
-<div class="audio"><b>Echo</b><span>Delay 300 ms, feedback 50%.</span><audio controls preload="metadata" src="audio/echo.wav"></audio></div>
+<div class="audio"><b>The test sound</b><span>A plucked arpeggio. Every other example starts from this.</span><audio controls preload="metadata" src="audio/source.mp3"></audio></div>
+<div class="audio"><b>Echo</b><span>Delay 300 ms, feedback 50%.</span><audio controls preload="metadata" src="audio/echo.mp3"></audio></div>
 </div>
 
 <h3>Very short delays turn into pitch</h3>
 
 <p>Shorten the delay to a few milliseconds and the repeats come so fast that the ear stops hearing them as echoes. They fuse into a ringing tone whose pitch is one divided by the delay time: a 4 ms delay rings at 250 Hz. This is a <dfn>comb filter</dfn>, and it is the basis of flangers and of plucked-string synthesis.</p>
 
-<div class="audio"><b>Comb filter</b><span>The same echo, with a 4 ms delay and 90% feedback. Listen for the metallic ring at 250 Hz.</span><audio controls preload="metadata" src="audio/comb.wav"></audio></div>
+<div class="audio"><b>Comb filter</b><span>The same echo, with a 4 ms delay and 90% feedback. Listen for the metallic ring at 250 Hz.</span><audio controls preload="metadata" src="audio/comb.mp3"></audio></div>
 
 <p>The plucked test sound used all over this site is made exactly that way: a burst of noise circulating in a very short delay line, losing a little treble on each trip. The treble is lost by taking the average of each echo and the one before it, which is the <code>echo + mem(echo)</code> in the last line.</p>
 
@@ -180,7 +180,7 @@ pub fn hermite(xm1, x0, x1, x2, t){
 <figcaption><b>Speed is pitch.</b> Black is the write head, colour is the read head, and the arrows show how far each moves in the same time. Twelve semitones up means twice as fast; twelve down means half as fast.</figcaption>
 </figure>
 
-<div class="audio"><b>A read head that speeds up and slows down</b><span>One read head whose distance from the write head swings between 50 and 450 ms. While it closes in, the pitch rises; while it backs off, the pitch falls.</span><audio controls preload="metadata" src="audio/moving-head.wav"></audio></div>
+<div class="audio"><b>A read head that speeds up and slows down</b><span>One read head whose distance from the write head swings between 50 and 450 ms. While it closes in, the pitch rises; while it backs off, the pitch falls.</span><audio controls preload="metadata" src="audio/moving-head.mp3"></audio></div>
 
 <p>There is a catch, and it shapes a lot of Beads' design. A read head that is faster than the write head keeps closing the gap, and it cannot overtake: beyond the write head there is no sound yet. A head that is slower keeps falling behind until it reaches the oldest end of the buffer. So a head can only play at a different pitch <em>for a while</em>. A grain is precisely a read head that plays for a while and then stops. <a href="06-anatomy-of-a-grain.html">Chapter 6</a> shows how Beads plans each grain so it never runs into either end.</p>
 

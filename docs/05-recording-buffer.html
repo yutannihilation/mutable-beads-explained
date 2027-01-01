@@ -125,10 +125,10 @@ pub fn store(x, quality){
 <p>The Mimium model takes the blunt route for every setting: the whole program simply runs at the lower rate. That is chosen from outside, with a settings file: <code>--config examples/rate24000.toml</code>.</p>
 
 <div class="audio-grid">
-<div class="audio"><b>Bright digital</b><span>48 kHz, 16 bits.</span><audio controls preload="metadata" src="audio/quality-bright-digital.wav"></audio></div>
-<div class="audio"><b>Cold digital</b><span>32 kHz, 12 bits, mild saturation in the feedback.</span><audio controls preload="metadata" src="audio/quality-cold-digital.wav"></audio></div>
-<div class="audio"><b>Sunny tape</b><span>24 kHz, 12 bits, mild saturation in the feedback.</span><audio controls preload="metadata" src="audio/quality-sunny-tape.wav"></audio></div>
-<div class="audio"><b>Scorched cassette</b><span>24 kHz, 8 bits mu-law, heavier saturation, pitch wobble.</span><audio controls preload="metadata" src="audio/quality-scorched-cassette.wav"></audio></div>
+<div class="audio"><b>Bright digital</b><span>48 kHz, 16 bits.</span><audio controls preload="metadata" src="audio/quality-bright-digital.mp3"></audio></div>
+<div class="audio"><b>Cold digital</b><span>32 kHz, 12 bits, mild saturation in the feedback.</span><audio controls preload="metadata" src="audio/quality-cold-digital.mp3"></audio></div>
+<div class="audio"><b>Sunny tape</b><span>24 kHz, 12 bits, mild saturation in the feedback.</span><audio controls preload="metadata" src="audio/quality-sunny-tape.mp3"></audio></div>
+<div class="audio"><b>Scorched cassette</b><span>24 kHz, 8 bits mu-law, heavier saturation, pitch wobble.</span><audio controls preload="metadata" src="audio/quality-scorched-cassette.mp3"></audio></div>
 </div>
 
 <p>These four use identical knob settings. The differences you hear also come from how each setting treats feedback, which is the subject of <a href="09-feedback-and-character.html">chapter 9</a>.</p>
@@ -137,7 +137,7 @@ pub fn store(x, quality){
 
 <p><span class="knob">FREEZE</span> stops the write head. Nothing new is recorded, the buffer keeps what it has, and grains go on reading from it. With recording stopped, the buffer is no longer a window sliding over the present; it is a fixed loop you can explore.</p>
 
-<div class="audio"><b>Freeze</b><span>Three seconds of the test sound, then FREEZE. From there on, grains pick random spots in what was recorded, while new notes keep arriving at the input and are ignored.</span><audio controls preload="metadata" src="audio/freeze.wav"></audio></div>
+<div class="audio"><b>Freeze</b><span>Three seconds of the test sound, then FREEZE. From there on, grains pick random spots in what was recorded, while new notes keep arriving at the input and are ignored.</span><audio controls preload="metadata" src="audio/freeze.mp3"></audio></div>
 
 <p>Releasing <span class="knob">FREEZE</span> raises a subtle problem. Recording resumes at the spot where it stopped. On one side of that spot is the sound from just before the freeze; on the other, the sound from just after the release, possibly minutes later. The two do not line up, so the buffer now contains a sudden jump. Any grain that later plays across that spot will click.</p>
 

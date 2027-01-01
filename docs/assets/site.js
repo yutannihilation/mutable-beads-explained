@@ -150,17 +150,17 @@
   }
 
   // ---- Audio examples ----------------------------------------------------
-  // The WAV files are rendered by tools/render_audio.py. If they are not there
-  // yet, say how to make them instead of showing a dead player.
+  // The sound files are rendered by tools/render_audio.py. If one cannot be
+  // loaded, say so, and how to make it, instead of showing a dead player.
   for (const audio of document.querySelectorAll(".audio audio")) {
     const title = audio.parentElement.querySelector("b");
     if (title) audio.setAttribute("aria-label", "Sound example: " + title.textContent);
     const showHint = () => {
       const hint = el("span", { class: "missing" });
       hint.append(
-        "This sound has not been rendered yet. In the repository's folder, run ",
+        "This sound could not be loaded. Try reloading the page. If the file is missing, make it with ",
         el("code", { text: "python3 tools/render_audio.py" }),
-        " and reload."
+        " in the repository's folder."
       );
       audio.replaceWith(hint);
     };

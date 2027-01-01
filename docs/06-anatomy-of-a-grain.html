@@ -132,9 +132,9 @@ pub fn grain_seconds(size){
 <p><span class="knob">PITCH</span> is in semitones, from -24 to +24. As chapter 2 showed, pitch is reading speed, and going up one octave (12 semitones) means reading twice as fast. So the speed is 2 raised to the power of semitones ÷ 12, which runs from a quarter speed to four times speed. A grain in the backwards zone of <span class="knob">SIZE</span> uses the same speed with a minus sign.</p>
 
 <div class="audio-grid">
-<div class="audio"><b>One octave up</b><span>PITCH +12. Every grain is read at double speed.</span><audio controls preload="metadata" src="audio/pitch-up.wav"></audio></div>
-<div class="audio"><b>One octave down</b><span>PITCH -12. Every grain is read at half speed.</span><audio controls preload="metadata" src="audio/pitch-down.wav"></audio></div>
-<div class="audio"><b>Backwards</b><span>SIZE in the left third: 400 ms grains played in reverse.</span><audio controls preload="metadata" src="audio/reverse.wav"></audio></div>
+<div class="audio"><b>One octave up</b><span>PITCH +12. Every grain is read at double speed.</span><audio controls preload="metadata" src="audio/pitch-up.mp3"></audio></div>
+<div class="audio"><b>One octave down</b><span>PITCH -12. Every grain is read at half speed.</span><audio controls preload="metadata" src="audio/pitch-down.mp3"></audio></div>
+<div class="audio"><b>Backwards</b><span>SIZE in the left third: 400 ms grains played in reverse.</span><audio controls preload="metadata" src="audio/reverse.mp3"></audio></div>
 </div>
 
 <p>Notice that in the first two examples the tune keeps its original tempo. Only the grains are faster or slower; the place they are taken from still follows the input in real time.</p>
@@ -202,10 +202,10 @@ pub fn envelope(t, duration, shape){
 <p>Three details in that code are worth a second look. Even "none" is never quite zero: the shortest fade in is half a millisecond (two milliseconds for the square shape) and the shortest fade out is ten milliseconds, so even the square shape does not click. The fades are straight lines at the extremes and S-curves in the middle, controlled by <code>smooth</code>. And the fade out is steeper than the fade in when it is not smoothed, which is what makes the pluck shape sound like a pluck.</p>
 
 <div class="audio-grid">
-<div class="audio"><b>Square</b><span>SHAPE 0.</span><audio controls preload="metadata" src="audio/shape-square.wav"></audio></div>
-<div class="audio"><b>Decay</b><span>SHAPE 1/3.</span><audio controls preload="metadata" src="audio/shape-decay.wav"></audio></div>
-<div class="audio"><b>Bell</b><span>SHAPE 2/3.</span><audio controls preload="metadata" src="audio/shape-bell.wav"></audio></div>
-<div class="audio"><b>Swell</b><span>SHAPE 1.</span><audio controls preload="metadata" src="audio/shape-swell.wav"></audio></div>
+<div class="audio"><b>Square</b><span>SHAPE 0.</span><audio controls preload="metadata" src="audio/shape-square.mp3"></audio></div>
+<div class="audio"><b>Decay</b><span>SHAPE 1/3.</span><audio controls preload="metadata" src="audio/shape-decay.mp3"></audio></div>
+<div class="audio"><b>Bell</b><span>SHAPE 2/3.</span><audio controls preload="metadata" src="audio/shape-bell.mp3"></audio></div>
+<div class="audio"><b>Swell</b><span>SHAPE 1.</span><audio controls preload="metadata" src="audio/shape-swell.mp3"></audio></div>
 </div>
 
 <div class="callout beads">

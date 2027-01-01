@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Render the sound examples of the site with Mimium.
 
-Each demo in examples/ becomes a WAV file of the same name in docs/audio/.
+Each demo in examples/ becomes an MP3 file of the same name in docs/audio/.
 
     python3 tools/render_audio.py                  # all of them
     python3 tools/render_audio.py freeze reverb    # only these
 
-Needs mimium-cli 4.2.0 or later on the PATH. Uses about 300 MB of memory per
+Needs mimium-cli 4.2.0 or later, and ffmpeg, on the PATH. Uses about 300 MB of memory per
 demo, and renders up to four at a time.
 """
 import array
@@ -92,11 +92,22 @@ def render(name: str) -> str:
     samples = array.array("h", (round(max(-1.0, min(1.0, v)) * 32767) for v in values))
     if sys.byteorder == "big":
         samples.byteswap()
-    with wave.open(str(AUDIO / f"{name}.wav"), "wb") as out:
-        out.setnchannels(2)
-        out.setsampwidth(2)
-        out.setframerate(rate)
-        out.writeframes(samples.tobytes())
+    with tempfile.TemporaryDirectory() as folder:
+        wav = Path(folder) / "out.wav"
+        with wave.open(str(wav), "wb") as out:
+            out.setnchannels(2)
+            out.setsampwidth(2)
+            out.setframerate(rate)
+            out.writeframes(samples.tobytes())
+        # The best variable-bitrate quality: a tenth of the size of the WAV.
+        command = ["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(wav)]
+        mp3 = Path(folder) / "out.mp3"
+        command += ["-c:a", "libmp3lame", "-q:a", "0", str(mp3)]
+        result = subprocess.run(command, capture_output=True, text=True)
+        if result.returncode:
+            raise RuntimeError(f"{name}: ffmpeg failed\n{result.stderr}")
+        # Only a finished file replaces the one that is there.
+        shutil.copyfile(mp3, AUDIO / f"{name}.mp3")
     return f"{name:<28} {seconds:>3} s  {rate:>5} Hz  peak {peak:.2f}"
 
 
@@ -107,6 +118,8 @@ def main() -> int:
         sys.exit(f"unknown demo: {', '.join(unknown)}\nknown: {', '.join(DEMOS)}")
     if not shutil.which("mimium-cli"):
         sys.exit("mimium-cli was not found. See https://mimium.org/en/docs/getting_started/install/")
+    if not shutil.which("ffmpeg"):
+        sys.exit("ffmpeg was not found. See https://ffmpeg.org/download.html")
     AUDIO.mkdir(parents=True, exist_ok=True)
 
     failed = 0

@@ -27,8 +27,9 @@ It plays for as long as its window is open. Change a number in the file and
 save to hear the difference. To put your own recording through the model, see
 `examples/your-sound.mmm` (a mono file at 48 kHz).
 
-The players on the site use WAV files, which are not stored in the repository.
-To make all 29 of them (about half a minute, needs Python 3):
+The players on the site use MP3 files made from the same programs. After
+changing a program, make them again (about half a minute, needs Python 3 and
+[ffmpeg](https://ffmpeg.org/)):
 
 ```bash
 python3 tools/render_audio.py
@@ -41,9 +42,9 @@ Then reload the page. Chapter 13 of the site lists every knob.
 | Path | What |
 |---|---|
 | `docs/` | The site: one HTML file per chapter, `assets/` for the shared style sheet and scripts |
-| `docs/audio/` | Rendered sound examples (git-ignored) |
+| `docs/audio/` | The sound examples as MP3 files, rendered from `examples/` |
 | `examples/` | The Mimium model (ten modules, from `basics.mmm` to `beads.mmm`) and one short program per sound |
-| `tools/render_audio.py` | Renders the programs in `examples/` to WAV files |
+| `tools/render_audio.py` | Renders the programs in `examples/` to MP3 files |
 | `tools/sync_code.py` | Copies code excerpts from `examples/` into the pages |
 
 After changing the code, refresh the excerpts shown on the site:
