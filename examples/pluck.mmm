@@ -1,0 +1,49 @@
+// pluck.mmm -- the test sound, so the demos need no audio files (chapter 2).
+
+use basics::*
+use core::midi_to_hz
+
+// A plucked string is itself a delay line: a burst of noise goes round and
+// round a short loop, losing a little treble on each trip. The pitch is one
+// trip per `period` samples. (This is the Karplus-Strong algorithm.)
+fn vibrate(burst, period, ringing){
+    let whole = ceil(period)
+    let a = delay(1200, self, whole - 1)
+    let b = delay(1200, self, whole - 2)
+    let echo = (a + (b - a) * (whole - period)) * ringing
+    burst + 0.996 * 0.5 * (echo + mem(echo))
+}
+
+// One plucked note, 1.6 seconds long, started by `trigger`.
+fn play_note(trigger, note){
+    let period = samplerate / midi_to_hz(hold(note, trigger))
+    let age = since(trigger)
+    let burst = if (age < period) 2 * uniform() - 1 else 0
+    // During the burst, ignore what is left of the note before.
+    let ringing = if (age < period) 0 else 1
+    let on = if (age < 1.6 * samplerate) started(trigger) else 0
+    vibrate(burst * started(trigger), period, ringing) * on
+}
+
+// MIDI note numbers: an A minor shape, up and back down.
+let NOTES = [57, 64, 69, 72, 76, 72, 69, 64, 60, 67, 72, 64]
+
+// An arpeggio of plucked notes, `seconds` long. New notes stop early enough
+// that the last one has rung out by the end.
+pub fn plucked_phrase(seconds){
+    let beat = floor(now / (0.3 * samplerate))
+    let on_the_beat = now < 1 || beat != mem(beat)
+    let starts = on_the_beat && beat < floor((seconds - 1.6) / 0.3)
+    let note = NOTES[beat % 12]
+
+    // A note rings for longer than a beat, so six strings take turns.
+    let turn = beat % 6
+    let a = play_note(starts && turn == 0, note)
+    let b = play_note(starts && turn == 1, note)
+    let c = play_note(starts && turn == 2, note)
+    let d = play_note(starts && turn == 3, note)
+    let e = play_note(starts && turn == 4, note)
+    let f = play_note(starts && turn == 5, note)
+    // Brings the loudest moment to about half of full volume.
+    (a + b + c + d + e + f) * 0.4
+}

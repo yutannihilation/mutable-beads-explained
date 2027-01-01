@@ -1,0 +1,19 @@
+// feedback-pitch.mmm -- each trip round the loop is seven semitones higher
+// (chapter 9).
+//
+// Listen: mimium-cli examples/feedback-pitch.mmm
+
+use beads::*
+use pluck::*
+
+fn dsp(){
+    beads({
+        input = plucked_phrase(3),
+        density = steady(6),
+        size = seconds_long(0.3),
+        pitch = 7,
+        feedback = 0.95,
+        dry_wet = 0.5,
+        ..
+    })
+}

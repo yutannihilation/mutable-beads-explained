@@ -28,7 +28,7 @@
 </tbody>
 </table></div>
 
-<p>This chapter and the Rust model cover the latched mode. The other two reuse the same machinery with an external signal deciding when it may fire.</p>
+<p>This chapter and the Mimium model cover the latched mode. The other two reuse the same machinery with an external signal deciding when it may fire.</p>
 
 <h2>What the DENSITY knob means</h2>
 
@@ -41,70 +41,71 @@
 
 <p>The scale is exponential again, like <span class="knob">SIZE</span>: every sixteenth of the knob's travel doubles the rate. At the far left the rate reaches 130.8 grains per second. That is no accident. It is the frequency of the note C3, and at that rate the stream of grains is itself heard as a note.</p>
 
-<pre class="code" data-src="rust/src/seed.rs" data-item="pub fn rate("><code>/// The seeding rate in Hz for a DENSITY knob position, and whether the
-/// timing is random. `None` in the dead zone around 12 o'clock.
-pub fn rate(density: f32) -&gt; Option&lt;(f32, bool)&gt; {
-    if density &lt; 0.48 {
+<pre class="code" data-src="examples/seeder.mmm" data-item="pub fn rate("><code>// The seeding rate in Hz for a DENSITY knob position. 0 means no grains:
+// that is the dead zone around 12 o'clock.
+pub fn rate(density){
+    if (density &lt; 0.48) {
         // Left half: steady. Each 1/16 of the knob doubles the rate.
-        Some((MAX_SEED_HZ * semitones_to_ratio(-density * 192.0), false))
-    } else if density &gt; 0.52 {
+        max_seed_hz() * ratio(-192 * density)
+    } else if (density &gt; 0.52) {
         // Right half: random, with the same kind of scale.
-        let hz = 0.5 * MAX_SEED_HZ * semitones_to_ratio(-(1.0 - density) * 192.0);
-        Some((hz, true))
+        0.5 * max_seed_hz() * ratio(-192 * (1 - density))
     } else {
-        None
+        0
     }
 }</code></pre>
 
 <div class="audio-grid">
-<div class="audio"><b>Steady, speeding up</b><span>DENSITY sweeps from one grain a second to 130.8 over seven seconds, with very short grains. A rhythm becomes a buzz, then a pitch.</span><audio controls preload="metadata" src="audio/density-steady.wav"></audio></div>
-<div class="audio"><b>Random, speeding up</b><span>The same sweep on the right-hand side of the knob. It never becomes a pitch, because there is no regular period: it becomes a crackle, then a hiss-like texture.</span><audio controls preload="metadata" src="audio/density-random.wav"></audio></div>
+<div class="audio"><b>Steady, speeding up</b><span>DENSITY sweeps from one grain a second to 130.8 over seven seconds, with very short grains. A rhythm becomes a buzz, and then evens out as the grains overlap more and more.</span><audio controls preload="metadata" src="audio/density-steady.mp3"></audio></div>
+<div class="audio"><b>Random, speeding up</b><span>The same sweep on the right-hand side of the knob. It never becomes a pitch, because there is no regular period: it becomes a crackle, then a hiss-like texture.</span><audio controls preload="metadata" src="audio/density-random.mp3"></audio></div>
 </div>
 
 <h2>A ramp that fires when it wraps</h2>
 
 <p>The mechanism behind the steady mode is one of the most common in digital audio. Keep a number, the <dfn>phase</dfn>, that climbs from 0 towards 1. Each sample, add a small step. When the phase passes 1, subtract 1 and seed a grain. A bigger step means the phase gets round more often, so more grains.</p>
 
-<pre class="code" data-src="rust/src/seed.rs" data-item="pub fn tick("><code>/// Call once per sample. Returns a seed when a grain should start now.
-pub fn tick(&amp;mut self, density: f32, rng: &amp;mut Rng) -&gt; Option&lt;Seed&gt; {
-    let (hz, random) = Self::rate(density)?;
-    if !random {
-        self.stretch = 1.0;
-    }
-    let step = self.step(hz);
-    self.phase += step;
-    if self.phase &lt; 1.0 {
-        return None;
-    }
+<pre class="code" data-src="examples/seeder.mmm" data-item="pub fn seeder("><code>// A ramp that climbs from 0 to 1; a grain is seeded each time it wraps.
+// `dice` is a random number in 0..1. Returns:
+//
+//   phase       where the ramp is now
+//   stretch     a random factor on the current interval (1 when steady)
+//   seeded      1 if a grain starts on this sample, 0 otherwise
+//   fraction    how long ago it should really have started, in samples
+//   until_next  samples until the next seed, if DENSITY is left alone
+//   count       how many grains have been seeded so far
+pub fn seeder(density, dice){
+    let (last_phase, last_stretch, seeded, fraction, until_next, count) = self
+    let hz = rate(density)
+    let steady = density &lt; 0.5
+    let stretch = if (steady || last_stretch == 0) 1 else last_stretch
+    let step = climb(hz, stretch)
+    let phase = if (hz &gt; 0) last_phase + step else last_phase
 
     // The ramp crossed 1 somewhere between the previous sample and this
     // one. The overshoot tells us exactly where.
-    self.phase -= 1.0;
-    let fractional_sample = self.phase / step;
+    let over = phase - 1
 
-    if random {
-        // Draw the length of the next interval. Taking the logarithm of
-        // a uniform random number gives the waiting times of events that
-        // happen "at random", like raindrops.
-        self.stretch = -1.0 / log_one_minus_x(0.1 + 0.9 * rng.uniform());
+    // Draw the length of the next interval. Taking the logarithm of a
+    // uniform random number gives the waiting times of events that happen
+    // "at random", like raindrops.
+    let next_stretch = if (steady) 1 else -1 / log_one_minus(0.1 + 0.9 * dice)
+
+    if (phase &lt; 1) {
+        (phase, stretch, 0, 0, 0, count)
+    } else {
+        let next_step = climb(hz, next_stretch)
+        (over, next_stretch, 1, over / step, (1 - over) / next_step, count + 1)
     }
-    Some(Seed {
-        fractional_sample,
-        regular: !random,
-        // The ramp has just started its next lap, at the speed it will
-        // keep, so it already knows how long that lap will take.
-        samples_until_next: (1.0 - self.phase) / self.step(hz),
-    })
 }</code></pre>
 
 <h3>Random timing that sounds natural</h3>
 
 <p>For the random mode, the same ramp is used, but after each seed the next lap is stretched or squeezed by a random amount. The way that amount is drawn matters. Picking it evenly between two limits sounds mechanical. Beads takes the <em>logarithm</em> of an evenly drawn number instead, which produces the pattern of waiting times you get from things that happen independently at random: raindrops on a roof, clicks of a Geiger counter. Short gaps are common, long gaps are rare, and there is no hint of a beat.</p>
 
-<pre class="code" data-src="rust/src/seed.rs" data-item="fn log_one_minus_x("><code>/// A cheap approximation of ln(1 - x). Being an approximation, it also keeps
-/// the longest interval from growing without limit as x approaches 1.
-fn log_one_minus_x(x: f32) -&gt; f32 {
-    -x * (1.0 + x * (0.5 + x * (0.3333 + x * 0.25)))
+<pre class="code" data-src="examples/seeder.mmm" data-item="fn log_one_minus("><code>// A cheap approximation of ln(1 - x). Being an approximation, it also keeps
+// the longest interval from growing without limit as x approaches 1.
+fn log_one_minus(x){
+    -1 * x * (1 + x * (0.5 + x * (0.3333 + x * 0.25)))
 }</code></pre>
 
 <div class="callout beads">
@@ -149,7 +150,7 @@ fn log_one_minus_x(x: f32) -&gt; f32 {
 
 <p>The fix is to notice that the ramp knows more than a yes or no. When it wraps, the amount left over says how long ago the true crossing happened, as a fraction of a sample. That fraction travels with the seed. The grain then starts as if it had been born at that exact moment: its replay position and its envelope are both nudged forward by the fraction.</p>
 
-<p>The effect is measurable. Running the Rust model's seeder at C3 for ten seconds, the gaps between true start times differ from 366.94 samples by at most 0.03 of a sample. Rounded to whole samples, they would differ by up to 0.94.</p>
+<p>The effect is measurable. Running the Mimium model's seeder at C3 for ten seconds, the gaps between true start times differ from 366.94 samples by far less than a millionth of a sample. Rounded to whole samples, they would differ by up to 0.94.</p>
 
 <div class="callout beads">
 <span class="label">In Beads</span>
@@ -191,45 +192,20 @@ fn log_one_minus_x(x: f32) -&gt; f32 {
 <figcaption><b>Making room in advance.</b> A slot whose grain has already finished has no time left, so it sorts to the top and its "fade out" does nothing. Real grains are only cut short when the 32 slots are nearly all busy.</figcaption>
 </figure>
 
-<pre class="code" data-src="rust/src/cloud.rs" data-item="fn prepare_next_slots("><code>/// Decide which slot the *next* grain will take, and make sure it will
-/// be silent by then.
-///
-/// Slots are sorted by how much longer their grain will sound. Free
-/// slots have nothing left to play, so they come first. When no slot is
-/// free, the grains nearest their end are faded out quickly, ahead of
-/// time, so that reusing their slot does not make a click.
-fn prepare_next_slots(&amp;mut self, until_next_seed: usize) {
-    let grains = &amp;self.grains;
-    self.reuse_order
-        .sort_by_key(|&amp;slot| grains[slot].remaining());
 
-    let instant = (0.005 * self.sample_rate) as usize;
-    let relaxed = (0.1 * self.sample_rate) as usize;
-    let interval = self.samples_since_last_seed;
-    // The slot that goes next must be silent by the time the next seed
-    // arrives, and that can be sooner than 5 ms.
-    let mut fade_times = [instant.min(until_next_seed), instant, interval, relaxed];
-    if interval &gt; relaxed {
-        fade_times.swap(2, 3);
-    }
-    for (position, fade_time) in fade_times.into_iter().enumerate() {
-        self.grains[self.reuse_order[position]].fade_out(fade_time);
-    }
-    self.samples_since_last_seed = 0;
-}</code></pre>
+<p>The Mimium model uses a simpler scheme that Beads also has, for when grains arrive very quickly. It hands out the 32 slots in rotation, and each newborn grain tells the one next in line to leave. That grain has until its slot is needed, or 100 ms if that is sooner, to fade out:</p>
 
-<pre class="code" data-src="rust/src/grain.rs" data-item="pub fn fade_out("><code>/// Ask the grain to be silent within `samples` samples. A grain that
-/// will have finished by then anyway is left alone.
-pub fn fade_out(&amp;mut self, samples: usize) {
-    if self.remaining() &gt; samples {
-        self.steal_step = 1.0 / samples.max(1) as f32;
-    }
+<pre class="code" data-src="examples/grain.mmm" data-item="fn leaving("><code>// Climbs from 0 to 1 over `samples` once the grain is told to leave, to
+// make room for a new one. A new birth puts it back to 0.
+fn leaving(born, leave, samples){
+    let step = 1 / max(hold(samples, leave), 1)
+    if (born) 0 else if (self &gt; 0 || leave) min(self + step, 1) else 0
 }</code></pre>
 
 <div class="callout beads">
 <span class="label">In Beads</span>
-<p>This is <code>SortGrainList</code> in <a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/granular_player.h"><code>granular_player.h</code></a>, and the extra fade is <a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/voice_stealing_envelope.h"><code>voice_stealing_envelope.h</code></a>. The firmware has a second strategy for when grains arrive less than 25 ms apart: it skips the sorting and simply rotates through the slots in order. The Rust model always sorts.</p>
-<p>The model also differs in two small ways, so that a slot is silent by the time it is reused. It reads a grain's time left from where its envelope has got to, minimum fades included, where the firmware counts down from the nominal duration. And its seeder tells the pool when the next grain is due, which is accurate as long as DENSITY is not being turned, where the firmware goes by the gap since the previous one.</p>
+<p>This is <code>SortGrainList</code> in <a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/granular_player.h"><code>granular_player.h</code></a>, and the extra fade is <a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/voice_stealing_envelope.h"><code>voice_stealing_envelope.h</code></a>. The firmware has a second strategy for when grains arrive less than 25 ms apart: it skips the sorting and simply rotates through the slots in order. At that pace it assumes that the grain first in line is done, or close to it.</p>
+<p>The model always rotates. The price is that with grains of very different lengths, it can cut a long one short while another slot is free. In one respect it is more careful than the firmware: its seeder says when the next grain is due, which is accurate as long as DENSITY is not being turned, where the firmware goes by the gap since the previous one.</p>
 </div>
 
 <h3>Keeping the loudness even</h3>

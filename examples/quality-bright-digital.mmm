@@ -1,0 +1,19 @@
+// quality-bright-digital.mmm -- 48 kHz, 16 bits (chapter 5).
+//
+// Listen: mimium-cli examples/quality-bright-digital.mmm
+
+use beads::*
+use pluck::*
+
+fn dsp(){
+    beads({
+        input = plucked_phrase(4.6),
+        quality = 0,
+        density = steady(10),
+        size = seconds_long(0.25),
+        time = seconds_back(0.25),
+        feedback = 0.6,
+        dry_wet = 0.7,
+        ..
+    })
+}

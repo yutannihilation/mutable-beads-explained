@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>13. The Mimium model · Beads, explained</title>
+<script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="13-mimium-code">
+<svg class="defs" aria-hidden="true"><defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="d-head"/></marker>
+</defs></svg>
+<main><article>
+
+<p class="eyebrow">Chapter 13 · Reference</p>
+<h1>The Mimium model</h1>
+<p class="lede">The <code>examples</code> folder holds a working model of Beads in ten small files, and a short program for every sound on this site. All of it exists to be played, read and changed. This page is the map.</p>
+
+<h2>What it is, and is not</h2>
+
+<p>It is a model for learning: the ideas of Beads, each in the plainest code that still works and still sounds right. It takes a mono sound, runs it through a recording buffer, a seeder, up to 32 grains, feedback, the quality colouring and a reverb, and plays the result in stereo.</p>
+
+<p>It is not a port of the firmware, and it will not sound identical to a real module. Where the two differ on purpose, the list at the end of this page says so.</p>
+
+<h2>Listening to it</h2>
+
+<p>You need <a href="https://mimium.org/en/docs/getting_started/install/">Mimium</a> 4.2.0 or later. Every sound on this site has a program of the same name. To play one:</p>
+
+<pre class="code" data-src="in a terminal, from the repository root"><code>mimium-cli examples/grains-dense.mmm</code></pre>
+
+<p>A small window opens, and the sound plays for as long as the window is open. While it plays, open the same file in an editor, change a number and save: the new sound takes over without a break. That is the quickest way to learn what a knob does. (Mimium opens the microphone along with the speakers, so your computer may ask for permission. These programs do not use it.)</p>
+
+<p>Cold digital, Sunny tape and Scorched cassette run at a lower sample rate, which is set from outside. The first lines of each of those programs give the full command, for example:</p>
+
+<pre class="code" data-src="in a terminal, from the repository root"><code>mimium-cli --config examples/rate24000.toml examples/quality-sunny-tape.mmm</code></pre>
+
+<h3>Your own sound</h3>
+
+<p>Copy a mono WAV, AIFF or FLAC file into <code>examples</code>, write its name into <code>your-sound.mmm</code>, and play that. The file has to be at 48 kHz, the same as the program, or it plays at the wrong pitch. For one at 44.1 kHz, copy <code>rate24000.toml</code>, put 44100 in it, and add it with <code>--config</code> as above.</p>
+
+<pre class="code" data-src="examples/your-sound.mmm" data-item="fn dsp("><code>fn dsp(){
+    beads({
+        // Loops the recording. Use play(now) to hear it once.
+        input = play(now % recording.length),
+        density = 0.8,
+        size = 0.6,
+        pitch = 7,
+        feedback = 0.3,
+        dry_wet = 0.7,
+        reverb = 0.4,
+        ..
+    })
+}</code></pre>
+
+<h3>The knobs</h3>
+
+<div class="table-wrap"><table>
+<thead><tr><th>Knob</th><th>Range</th><th>Default</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>density</code></td><td>0 to 1</td><td>0.3</td><td>Below 0.48 steady, above 0.52 random, further from the middle is faster</td></tr>
+<tr><td><code>time</code></td><td>0 to 1</td><td>0</td><td>0 is the newest sound, 1 the oldest on the tape</td></tr>
+<tr><td><code>size</code></td><td>0 to 1</td><td>0.6</td><td>Below 1/3 plays backwards; 1/3 is shortest; 1 is 4 seconds</td></tr>
+<tr><td><code>shape</code></td><td>0 to 1</td><td>0.66</td><td>0 square, 1/3 decay, 2/3 bell, 1 swell</td></tr>
+<tr><td><code>pitch</code></td><td>-24 to 24</td><td>0</td><td>Semitones</td></tr>
+<tr><td><code>time_spread</code>, <code>size_spread</code>, <code>shape_spread</code>, <code>pitch_spread</code></td><td>-1 to 1</td><td>0</td><td>The attenurandomizers: negative is peaky, positive is even</td></tr>
+<tr><td><code>feedback</code>, <code>dry_wet</code>, <code>reverb</code></td><td>0 to 1</td><td>0, 1, 0</td><td>The three mix knobs</td></tr>
+<tr><td><code>freeze</code></td><td>0 or 1</td><td>0</td><td>1 stops recording</td></tr>
+<tr><td><code>quality</code></td><td>0, 1, 2, 3</td><td>0</td><td>Bright digital, Cold digital, Sunny tape, Scorched cassette</td></tr>
+</tbody>
+</table></div>
+
+<p>Knob positions are awkward to think in, so <code>beads.mmm</code> also has helpers that turn familiar quantities into positions: <code>steady(hz)</code> and <code>random(hz)</code> for DENSITY, <code>seconds_back(s)</code> for TIME, <code>seconds_long(s)</code> and <code>seconds_reversed(s)</code> for SIZE.</p>
+
+<h3>Making the sound files</h3>
+
+<p>The players on this site use MP3 files, made from the same programs. If you change a program, this makes all 29 of them again, in about half a minute. It also needs <a href="https://ffmpeg.org/">ffmpeg</a>:</p>
+
+<pre class="code" data-src="in a terminal, from the repository root"><code>python3 tools/render_audio.py</code></pre>
+
+<h2>How the files fit together</h2>
+
+<figure class="fig">
+<svg viewBox="0 0 720 348" role="img" aria-labelledby="mod-title">
+<title id="mod-title">Module map of the Mimium model: a demo uses pluck and beads, or shifter; beads uses cloud, quality and wash; cloud uses seeder and grain; tape and basics are used throughout</title>
+<g class="d-thin">
+<path d="M360 50 V82" marker-end="url(#arrow)"/>
+<path d="M300 50 L110 82" marker-end="url(#arrow)"/>
+<path d="M420 50 L625 82" marker-end="url(#arrow)"/>
+<path d="M320 120 L205 156" marker-end="url(#arrow)"/>
+<path d="M360 120 V156" marker-end="url(#arrow)"/>
+<path d="M400 120 L510 156" marker-end="url(#arrow)"/>
+<path d="M175 194 L115 230" marker-end="url(#arrow)"/>
+<path d="M210 194 L270 230" marker-end="url(#arrow)"/>
+</g>
+<rect x="260" y="14" width="200" height="36" rx="8" class="d-box"/><text x="360" y="30" class="d-mono d-mid">freeze.mmm</text><text x="360" y="44" class="d-small d-mid">or any other demo</text>
+<rect x="20" y="84" width="180" height="36" rx="8" class="d-soft"/><text x="110" y="100" class="d-mono d-mid">pluck.mmm</text><text x="110" y="114" class="d-small d-mid">the plucked test sound · ch. 2</text>
+<rect x="260" y="84" width="200" height="36" rx="8" class="d-tint3"/><text x="360" y="100" class="d-mono d-mid">beads.mmm</text><text x="360" y="114" class="d-small d-mid">everything wired together · ch. 9</text>
+<rect x="550" y="84" width="150" height="36" rx="8" class="d-soft"/><text x="625" y="100" class="d-mono d-mid">shifter.mmm</text><text x="625" y="114" class="d-small d-mid">ch. 10</text>
+<rect x="120" y="158" width="150" height="36" rx="8" class="d-tint1"/><text x="195" y="174" class="d-mono d-mid">cloud.mmm</text><text x="195" y="188" class="d-small d-mid">ch. 4, 6, 7, 8</text>
+<rect x="290" y="158" width="140" height="36" rx="8" class="d-tint1"/><text x="360" y="174" class="d-mono d-mid">quality.mmm</text><text x="360" y="188" class="d-small d-mid">ch. 5, 9</text>
+<rect x="450" y="158" width="140" height="36" rx="8" class="d-tint1"/><text x="520" y="174" class="d-mono d-mid">wash.mmm</text><text x="520" y="188" class="d-small d-mid">the reverb · ch. 9</text>
+<rect x="40" y="232" width="140" height="36" rx="8" class="d-tint2"/><text x="110" y="248" class="d-mono d-mid">seeder.mmm</text><text x="110" y="262" class="d-small d-mid">ch. 7</text>
+<rect x="210" y="232" width="140" height="36" rx="8" class="d-tint2"/><text x="280" y="248" class="d-mono d-mid">grain.mmm</text><text x="280" y="262" class="d-small d-mid">ch. 6, 7</text>
+<rect x="20" y="298" width="340" height="36" rx="8" class="d-tint4"/><text x="190" y="314" class="d-mono d-mid">tape.mmm</text><text x="190" y="328" class="d-small d-mid">reading, recording, freezing · ch. 2, 5</text>
+<rect x="370" y="298" width="340" height="36" rx="8" class="d-tint4"/><text x="540" y="314" class="d-mono d-mid">basics.mmm</text><text x="540" y="328" class="d-small d-mid">filter, clipper, limiter, fades, random numbers · ch. 3</text>
+<text x="700" y="290" class="d-small d-end">the bottom two are used by almost everything above</text>
+</svg>
+<figcaption><b>Which file uses which.</b> Start reading at <code>beads.mmm</code>; its <code>engine</code> and <code>beads</code> functions are the signal path of chapter 9 in under fifty lines.</figcaption>
+</figure>
+
+<div class="table-wrap"><table>
+<thead><tr><th>File</th><th>What it contains</th><th>Firmware counterpart</th></tr></thead>
+<tbody>
+<tr><td><code>basics.mmm</code></td><td>One-pole filter, DC blocker, soft clipper, limiter, smoothstep, random numbers</td><td><code>stmlib/dsp/dsp.h</code>, <code>limiter.h</code></td></tr>
+<tr><td><code>tape.mmm</code></td><td>Reading between samples, echo, recording and freeze</td><td><code>delay_line.h</code></td></tr>
+<tr><td><code>quality.mmm</code></td><td>Rounding, mu-law, feedback colour, wow and flutter</td><td><code>mu_law.h</code>, <code>granular_processor.h</code>, <code>fx/wow_and_flutter.h</code></td></tr>
+<tr><td><code>grain.mmm</code></td><td>One grain: its envelope, its replay head, making room</td><td><code>grain_envelope.h</code>, <code>delay_grain.h</code>, <code>grain.h</code>, <code>voice_stealing_envelope.h</code></td></tr>
+<tr><td><code>seeder.mmm</code></td><td>The DENSITY knob</td><td><code>trigger_generator.cc</code></td></tr>
+<tr><td><code>cloud.mmm</code></td><td>32 grains, the SIZE mapping, attenurandomizers, pan</td><td><code>granular_player.h</code>, <code>delay_granular_player.h</code>, <code>randomized_parameter.h</code></td></tr>
+<tr><td><code>wash.mmm</code></td><td>All-pass stages and two loops</td><td><code>fx/reverb.h</code>, <code>fx/fx_engine.h</code></td></tr>
+<tr><td><code>shifter.mmm</code></td><td>The two-head pitch shifter</td><td><code>tap.h</code></td></tr>
+<tr><td><code>beads.mmm</code></td><td>The front panel and the signal path</td><td><code>processor.cc</code>, <code>granular_processor.h</code></td></tr>
+<tr><td><code>pluck.mmm</code></td><td>The test sound</td><td>none</td></tr>
+</tbody>
+</table></div>
+
+<h2>Things to try</h2>
+
+<p>Reading code only goes so far. Each of these is a small change that makes one idea from the site audible. Mimium only watches the file you started, so after changing one of the ten files above, close the window and play the demo again.</p>
+
+<ol>
+<li><strong>Hear what envelopes are for.</strong> In <code>grain.mmm</code>, in the last line of <code>envelope</code>, change <code>volume</code> to <code>1</code>, so a grain is at full volume for its whole life. Play <code>grains-dense</code>: every grain now starts and stops with a click.</li>
+<li><strong>Hear what interpolation is for.</strong> In <code>tape.mmm</code>, change the last line of <code>read</code>, the one with <code>hermite</code>, to just <code>a</code>. Play <code>pitch-down</code>: a gritty, metallic edge appears.</li>
+<li><strong>Hear what sub-sample seeding is for.</strong> First make a note out of grains: in <code>freeze.mmm</code>, change <code>steady(12)</code> to <code>steady(130.81278)</code> and <code>time_spread</code> to 0. Once the tape freezes, grains repeat one spot so fast that it becomes a C3. Then, in <code>seeder.mmm</code>, change <code>over / step</code> to <code>0</code>, and play it again: the note gets rougher.</li>
+<li><strong>Hear what the limiter is for.</strong> In <code>beads.mmm</code>, in <code>mix_in_feedback</code>, change the line that starts with <code>let limited</code> to <code>let limited = sum</code>. Play <code>feedback-pitch</code>: the loop comes back louder, and its peaks now hit the hard limit of the tape. Turn your volume down first.</li>
+<li><strong>Hear the pool run dry.</strong> In <code>cloud.mmm</code>, set <code>NUM_GRAINS</code> to 4. Play <code>grains-dense</code> and <code>time-stretch</code>: grains are cut short to make room.</li>
+<li><strong>Change the character.</strong> In <code>quality.mmm</code>, in the first line of <code>feedback_drive</code>, change the 0 at the end to 3. Play <code>feedback-bright-digital</code>: the cleanest setting now saturates harder than the cassette.</li>
+</ol>
+
+<h2>If you write your own</h2>
+
+<p>Mimium is a young language with a few sharp edges. These are the ones this model ran into, on version 4.2.0:</p>
+
+<ul>
+<li><strong>Very small decimals get rounded.</strong> In a program that uses a macro, and this model always does, <code>0.004</code> turns into <code>0.0040016</code>. Write <code>4 / 1000</code> instead. Numbers above about 0.1 are safe enough.</li>
+<li><strong>A macro that repeats itself must not use <code>let</code> in the code it writes.</strong> The names of one copy overwrite those of another, and the sound is wrong without any error. Do the work in a function instead, as <code>add</code> does in <code>cloud.mmm</code>.</li>
+<li><strong><code>delay</code> only knows whole samples</strong>, and asking for a delay of 0 gives you the <em>oldest</em> sample. Use <code>read</code> from <code>tape.mmm</code> for anything in between.</li>
+<li><strong><code>%</code> keeps the minus sign</strong>: <code>-13 % 5</code> is -3, not 2. That is why <code>tape.mmm</code> has a function called <code>around</code>.</li>
+<li><strong>Put braces around an <code>if</code> branch that starts with a bracket or a minus sign</strong>: <code>if (x &lt; 0) { -1 } else 1</code>.</li>
+<li><strong>Do not add <code>--backend vm</code>.</strong> That way of running programs cannot hold this much tape and stops with "too much large state offset".</li>
+</ul>
+
+<h2>What the model leaves out</h2>
+
+<ul>
+<li><strong>Stereo input.</strong> The model records in mono and pans grains to stereo. The firmware has both a mono and a stereo buffer.</li>
+<li><strong>The full length of the recording.</strong> The tape holds 4 seconds at 48 kHz and 8 at 24 kHz. Every grain needs four copies of it, so the full length would take a lot of memory; as it is, a program uses about 260 MB. To change it, edit the two numbers at the top of <code>tape.mmm</code>.</li>
+<li><strong>Clocked and gated seeding, and all control-voltage inputs.</strong> Only latched seeding is modelled, and the attenurandomizers only in their no-cable behaviour.</li>
+<li><strong>Delay mode.</strong> The pitch shifter is there as a separate demonstration, but the multi-tap delay engine, tap tempo and slicing are not.</li>
+<li><strong>The built-in wavetable synth, automatic input gain, and buffer backup.</strong></li>
+<li><strong>Blocks.</strong> The model works one sample at a time and has no knob smoothing.</li>
+<li><strong>Sample-rate conversion filters.</strong> The whole program simply runs at the quality's sample rate, dry signal included.</li>
+<li><strong>The exact mu-law table.</strong> The model uses the smooth formula the table approximates.</li>
+<li><strong>Reverb modulation and per-quality reverb settings.</strong> One fixed reverb, without the slow swaying of delay times.</li>
+<li><strong>The irregular part of wow and flutter.</strong> Two steady oscillators only.</li>
+<li><strong>Sorting the grain slots.</strong> The model always hands them out in rotation (<a href="07-seeding-grains.html">chapter 7</a>).</li>
+<li><strong>A tape that stands still.</strong> A frozen tape goes round as a loop instead, which differs after FREEZE is released (<a href="05-recording-buffer.html">chapter 5</a>).</li>
+<li><strong>Fixed-point arithmetic.</strong> Positions are 64-bit decimal numbers.</li>
+</ul>
+
+<h2>Keeping the site and the code in step</h2>
+
+<p>The code excerpts on these pages are not typed by hand. A small script copies them out of <code>examples</code>. If you change the code, run it and the pages follow:</p>
+
+<pre class="code" data-src="in a terminal, from the repository root"><code>python3 tools/sync_code.py</code></pre>
+
+<h2>Credit</h2>
+
+<p>Several functions in the model follow the Beads firmware closely, most of all the grain envelope, the grain start-up logic, the seeder and the reverb structure. The firmware is by Émilie Gillet and is published under the MIT license; the notice is reproduced in the repository's README.</p>
+
+</article></main>
+<script src="assets/site.js"></script>
+<script src="assets/figures.js"></script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+// your-sound.mmm -- put your own recording through Beads.
+//
+// 1. Copy a mono WAV, AIFF or FLAC file into this folder. It has to be at
+//    48 kHz, like the program; at any other rate it plays at the wrong pitch.
+// 2. Write its name below.
+// 3. Listen: mimium-cli examples/your-sound.mmm
+// 4. Change a knob, save, and hear the difference while it plays.
+
+use beads::*
+
+let recording = Sampler_mono!("your-sound.wav")
+let play = recording.player
+
+fn dsp(){
+    beads({
+        // Loops the recording. Use play(now) to hear it once.
+        input = play(now % recording.length),
+        density = 0.8,
+        size = 0.6,
+        pitch = 7,
+        feedback = 0.3,
+        dry_wet = 0.7,
+        reverb = 0.4,
+        ..
+    })
+}

@@ -1,0 +1,16 @@
+// shape-swell.mmm -- SHAPE 1: reversed swells (chapter 6).
+//
+// Listen: mimium-cli examples/shape-swell.mmm
+
+use beads::*
+use pluck::*
+
+fn dsp(){
+    beads({
+        input = plucked_phrase(5),
+        density = steady(3),
+        size = seconds_long(0.25),
+        shape = 1,
+        ..
+    })
+}

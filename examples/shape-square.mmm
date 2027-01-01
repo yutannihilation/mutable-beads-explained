@@ -1,0 +1,16 @@
+// shape-square.mmm -- SHAPE 0: hard-edged slices (chapter 6).
+//
+// Listen: mimium-cli examples/shape-square.mmm
+
+use beads::*
+use pluck::*
+
+fn dsp(){
+    beads({
+        input = plucked_phrase(5),
+        density = steady(3),
+        size = seconds_long(0.25),
+        shape = 0,
+        ..
+    })
+}

@@ -1,0 +1,18 @@
+// density-random.mmm -- from one grain per second up, at random moments
+// (chapter 7).
+//
+// Listen: mimium-cli examples/density-random.mmm
+
+use beads::*
+use pluck::*
+
+fn dsp(){
+    let t = now / samplerate
+    let slow = random(1)
+    beads({
+        input = plucked_phrase(10),
+        density = slow + (1 - slow) * min(t / 7, 1),
+        size = seconds_long(0.03),
+        ..
+    })
+}

@@ -1,0 +1,24 @@
+// freeze.mmm -- three seconds of the test sound, then FREEZE. Grains pick
+// random spots in what was recorded (chapter 5).
+//
+// Listen: mimium-cli examples/freeze.mmm
+
+use basics::*
+use beads::*
+use pluck::*
+
+fn dsp(){
+    let t = now / samplerate
+    let frozen = t > 3
+    beads({
+        input = plucked_phrase(9),
+        freeze = if (frozen) 1 else 0,
+        density = if (frozen) steady(12) else no_grains(),
+        size = seconds_long(0.2),
+        // Anywhere between about 1.3 and 2.5 seconds back.
+        time = seconds_back(1.82),
+        time_spread = 0.3,
+        dry_wet = clamp(1 - (3 - t) / 0.05, 0, 1),
+        ..
+    })
+}

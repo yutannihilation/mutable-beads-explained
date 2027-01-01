@@ -1,0 +1,16 @@
+// moving-head.mmm -- one read head that drifts closer to and further from the
+// write head. While it closes in, the pitch rises; while it backs off, the
+// pitch falls (chapter 2).
+//
+// Listen: mimium-cli examples/moving-head.mmm
+
+use math::*
+use tape::*
+use pluck::*
+
+fn dsp(){
+    let t = now / samplerate
+    let seconds = 0.25 + 0.2 * sin(2 * PI() * 0.25 * t)
+    let out = read(plucked_phrase(8), seconds * samplerate)
+    (out, out)
+}

@@ -1,0 +1,16 @@
+// comb.mmm -- the same echo with a delay of 4 ms: it turns into a pitch
+// (chapter 2).
+//
+// Listen: mimium-cli examples/comb.mmm
+
+use tape::*
+use pluck::*
+
+fn dsp(){
+    let input = plucked_phrase(4)
+    // Written as a fraction because Mimium rounds very small decimals.
+    let time = 4 / 1000 * samplerate
+    let written = echo(input, time, 0.9)
+    let out = 0.2 * (input + read(written, time + 1))
+    (out, out)
+}

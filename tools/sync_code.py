@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Copy Rust excerpts from rust/src into the code blocks of the site.
+"""Copy Mimium excerpts from examples/ into the code blocks of the site.
 
 A code block in a page looks like this:
 
-    <pre class="code" data-src="rust/src/delay_line.rs" data-item="pub fn read("><code></code></pre>
+    <pre class="code" data-src="examples/tape.mmm" data-item="pub fn read("><code></code></pre>
 
-`data-item` is the start of the line that opens the item (a function, a
-struct, an impl block...). This script finds that item in the source file,
-together with the doc comments above it, and writes it between the <code>
-tags, so the page always shows exactly what the Rust file says.
+`data-item` is the start of the line that opens the item, usually a function.
+This script finds that item in the source file, together with the comments
+directly above it, and writes it between the <code> tags, so the page always
+shows exactly what the Mimium file says.
 
     python3 tools/sync_code.py          # update the pages
     python3 tools/sync_code.py --check  # only report; exit 1 if out of date
@@ -38,15 +38,15 @@ def extract(source: str, item: str) -> str:
     indent = line[: len(line) - len(line.lstrip())]
 
     first = start
-    while first > 0 and lines[first - 1].strip().startswith(("///", "#[")):
+    while first > 0 and lines[first - 1].strip().startswith("//"):
         first -= 1
 
-    # An item on one line ends with ';' or '}'. Otherwise it ends at the first
+    # An item on one line ends with '}' or ']'. Otherwise it ends at the first
     # line with the same indentation as its first line that only closes
-    # brackets, such as '}' or '];'.
+    # brackets, such as '}' or ']'.
     end = start
-    if not lines[start].rstrip().endswith((";", "}")):
-        closing = re.compile(re.escape(indent) + r"[}\])]+[;,]?$")
+    if not lines[start].rstrip().endswith(("}", "]")):
+        closing = re.compile(re.escape(indent) + r"[}\])]+$")
         end += 1
         while end < len(lines) and not closing.match(lines[end]):
             end += 1

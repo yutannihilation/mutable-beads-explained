@@ -1,0 +1,177 @@
+// cloud.mmm -- many grains at once (chapters 4, 6, 7 and 8).
+//
+// Firmware counterparts: beads/dsp/granular_player.h,
+// beads/dsp/delay_granular_player.h, beads/dsp/randomized_parameter.h.
+
+use basics::*
+use tape::*
+use grain::*
+use seeder::*
+
+// ------------------------------------------------ what a grain is like ----
+
+// Turn the SIZE knob into a grain length in seconds.
+//
+// The scale is exponential: equal turns of the knob multiply the length by
+// equal factors, from 4 s down to a nominal 8 ms (nine halvings). The
+// envelope's minimum fades make the very shortest grains last a bit longer.
+pub fn grain_seconds(size){
+    let u = size * 3
+    let shortness =
+        if (size < 1 / 3) { u * (2 - u) }
+        else { 1 - 1.5 * (size - 1 / 3) }
+    4 * ratio(-108 * min(1.025 * shortness, 1))
+}
+
+// Apply an attenurandomizer to a knob value.
+//
+// `amount` is the small knob, from -1 (fully counter-clockwise) to +1
+// (fully clockwise); 0 leaves `base` untouched. `target` is a random spot
+// in the parameter's range, and `dice` a random number in 0..1.
+//
+// Clockwise: each grain lands anywhere, with every value equally likely.
+// Counter-clockwise: most grains stay near `base`, a few stray far away.
+pub fn attenurandomize(base, amount, target, dice){
+    // How far to move from the knob position towards the random target.
+    // Counter-clockwise that is itself random: usually small, sometimes large.
+    let blend = if (amount > 0) amount else min(-3 * amount * dice, 1)
+    base + (target - base) * blend
+}
+
+// A random stereo position around the centre (0.5). A spread of 0 keeps
+// every grain in the middle; larger values scatter them wider.
+pub fn random_pan(spread, dice, dice2){
+    let side = dice - 0.5
+    let width = min(spread * dice2, 1)
+    0.5 + side * width
+}
+
+// Plan a grain so that its read head stays on the tape for its whole life.
+// Returns where to start and how long to last, both in samples.
+pub fn keep_on_tape(distance, speed, duration, fraction, frozen){
+    // The write head moves forward one sample per sample. A grain playing
+    // at speed 1 moves at the same pace, so it stays the same distance
+    // behind. Only the *difference* in speed matters: a faster grain closes
+    // the gap, a slower or reversed one falls behind.
+    let closing = speed - (if (frozen) 0 else 1)
+    let start = distance - fraction * closing
+    let longest = if (closing == 0) duration else tape_len() / abs(closing)
+    let length = min(duration, longest)
+    let travel = length * closing
+
+    // Start far enough back that we never catch up with the write head, or
+    // near enough that we never fall off the far end.
+    let safe =
+        if (closing > 0) max(start, travel)
+        else min(start, tape_len() + travel)
+    (safe, length)
+}
+
+// ----------------------------------------------------------- 32 of them ----
+
+// Add up two grains: left, right, and how many are still sounding.
+fn add(a:(float, float, float), b:(float, float, float)){
+    (a.0 + b.0, a.1 + b.1, a.2 + b.2)
+}
+
+#stage(macro)
+
+// Beads can play this many grains at the same time.
+let NUM_GRAINS = 32
+
+// Writes out `n` grains and adds them up. This runs once, before any sound
+// is made: it is the same as typing add(grain(...), add(grain(...), ...)).
+//
+// Seeds go to the grains in turn: this one to number `slot`. At the same
+// moment `next_slot` is told to leave, so that its place is silent by the
+// time it is needed.
+fn grains(n, seeded, slot, next_slot, one_grain){
+    if (n > 0) {
+        let me = n - 1 |> lift
+        let born = `($seeded && $slot == $me)
+        let leave = `($seeded && $next_slot == $me)
+        `(add($(one_grain(born, leave)),
+              $(grains(n - 1, seeded, slot, next_slot, one_grain))))
+    } else {
+        `((0, 0, 0))
+    }
+}
+
+#stage(main)
+
+pub fn num_grains(){
+    $(NUM_GRAINS |> lift)
+}
+
+// Eleven random numbers at once. Each is what the one before it was a
+// sample ago, so they are all different.
+fn dice(){
+    let a = uniform()
+    let b = mem(a)
+    let c = mem(b)
+    let d = mem(c)
+    let e = mem(d)
+    let f = mem(e)
+    let g = mem(f)
+    let h = mem(g)
+    let i = mem(h)
+    let j = mem(i)
+    let k = mem(j)
+    (a, b, c, d, e, f, g, h, i, j, k)
+}
+
+// A cloud of grains, all reading the same tape. Works out what a grain born
+// right now would be like; the grain whose turn it is takes those numbers,
+// and keeps them for its whole life.
+//
+// Returns left, right, and how many grains are sounding.
+pub fn cloud(sound, frozen, looping, settled, seam,
+             density, time, size, shape, pitch,
+             time_spread, size_spread, shape_spread, pitch_spread){
+    let (last_left, last_right, playing) = self
+    let (d1, d2, d3, d4, d5, d6, d7, d8, d9, d10, d11) = dice()
+    let (phase, stretch, seeded, fraction, until_next, count) =
+        seeder(density, d1)
+    let slot = count % num_grains()
+    let next_slot = (slot + 1) % num_grains()
+
+    // Roll the dice for this grain.
+    let my_size = clamp(attenurandomize(size, size_spread, d2, d3), 0, 1)
+    let my_time = clamp(attenurandomize(time, time_spread, d4, d5), 0, 1)
+    let my_shape = clamp(attenurandomize(shape, shape_spread, d6, d7), 0, 1)
+    let any_pitch = pitch + 48 * d8 - 24
+    let my_pitch = attenurandomize(pitch, pitch_spread, any_pitch, d9)
+
+    // TIME can reach the whole tape, except a margin at each end.
+    let margin = safety_zone() + 1
+    let distance = my_time * (tape_len() - 2 * margin) + margin
+    let direction = if (my_size < 1 / 3) { -1 } else 1
+    let speed = direction * ratio(my_pitch)
+    let wanted = grain_seconds(my_size) * samplerate
+    let (safe, duration) =
+        keep_on_tape(distance, speed, wanted, fraction, frozen)
+
+    // On a frozen tape the sound keeps going round, so look further back by
+    // as much as it has moved since.
+    let start = if (frozen) around(safe + seam - 1) else safe
+
+    // The more grains overlap, the quieter each one is, so that a dense
+    // cloud is not much louder than a sparse one.
+    let overlapping = playing + 1
+    let gain = 1 / sqrt(overlapping)
+
+    // Grains are spread across the stereo field only when something about
+    // them is random.
+    let spreads = abs(time_spread) + abs(size_spread)
+        + abs(shape_spread) + abs(pitch_spread)
+    let randomness = min(spreads + (if (density > 0.5) 1 else 0), 1)
+    let pan = random_pan(0.5 * overlapping * randomness, d10, d11)
+
+    // The next grain in line has until its place is needed to fade out, but
+    // takes no longer than 100 ms.
+    let fade = min(0.1 * samplerate, until_next)
+
+    grains!(NUM_GRAINS, `seeded, `slot, `next_slot, |born, leave|
+        `(grain(sound, frozen, looping, settled, seam, $born, $leave, fade,
+                start, speed, duration, my_shape, gain, pan, fraction)))
+}

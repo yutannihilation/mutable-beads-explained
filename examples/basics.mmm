@@ -1,0 +1,98 @@
+// basics.mmm -- small building blocks used everywhere (chapter 3).
+//
+// Firmware counterparts: stmlib/dsp/dsp.h, stmlib/dsp/units.h,
+// beads/dsp/limiter.h.
+
+use math::*
+
+// ------------------------------------------------------- plain formulas ----
+
+// Convert a pitch interval in semitones to a speed ratio.
+// +12 semitones is one octave up, which doubles the speed.
+pub fn ratio(semitones){
+    2 ^ (semitones / 12)
+}
+
+// Keep x between lo and hi.
+pub fn clamp(x, lo, hi){
+    min(max(x, lo), hi)
+}
+
+// An S-shaped curve from 0 to 1 that starts and ends flat.
+// Used for every fade that must not click.
+pub fn smoothstep(x){
+    let t = clamp(x, 0, 1)
+    t * t * (3 - 2 * t)
+}
+
+// Squash a signal so that it never exceeds -1..+1, bending gently instead
+// of cutting off flat. This is what gives the tape settings their warmth.
+pub fn soft_clip(x){
+    let y = clamp(x, -3, 3)
+    y * (27 + y * y) / (27 + 9 * y * y)
+}
+
+// ------------------------------------------- functions with a memory ----
+
+// The simplest low-pass filter: every sample, move a fraction of the way
+// from where we are (self) to where the input is.
+//
+// An amount of 1 follows the input exactly (no filtering);
+// a small amount follows it lazily (a lot of smoothing).
+pub fn one_pole(input, amount){
+    self + amount * (input - self)
+}
+
+// Removes a constant offset ("DC") from a signal: low-pass it to find the
+// slow-moving part, then subtract that part.
+pub fn dc_block(input, cutoff_hz){
+    input - one_pole(input, 2 * PI() * cutoff_hz / samplerate)
+}
+
+// Like a one-pole filter, but with different speeds for going up and down.
+fn follow(target, up, down){
+    let error = target - self
+    self + error * (if (error > 0) up else down)
+}
+
+// Turns the volume down when the signal gets too loud.
+//
+// It tracks how loud the signal has recently been (rising fast, falling
+// slowly), and when that level is above the ceiling it returns a gain
+// below 1 that brings the level back to the ceiling. `release` is how fast
+// the tracked level falls back, per sample.
+pub fn limiter(level, release, ceiling){
+    let peak = follow(min(abs(level), 40), 0.1, release)
+    let smoothed = follow(peak, 0.5, release)
+    if (smoothed > ceiling) ceiling / smoothed else 1
+}
+
+// -------------------------------------------------- remembering a moment ----
+
+// Holds on to x as it was at the last trigger.
+pub fn hold(x:float, trigger){
+    if (trigger) x else self
+}
+
+// How many samples ago the last trigger was.
+pub fn since(trigger){
+    if (trigger) 0 else self + 1
+}
+
+// 0 until the first trigger, 1 from then on.
+pub fn started(trigger){
+    if (trigger) 1 else self
+}
+
+// ------------------------------------------------------- random numbers ----
+
+// Each number is worked out from the one before, so it only looks random
+// and every run makes the same sound. (A Lehmer generator.)
+fn lehmer(){
+    if (self > 0) { (self * 48271) % 2147483647 } else 20270101
+}
+
+// A new random number in 0..1 on every sample.
+pub fn uniform(){
+    lehmer() / 2147483647
+}

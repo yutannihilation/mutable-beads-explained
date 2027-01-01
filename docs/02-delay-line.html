@@ -28,38 +28,26 @@
 <figcaption><b>A circular buffer.</b> The black dot writes. The orange dot reads a fixed number of cells behind it. Change the delay and watch the orange dot move away from, or closer to, the black one.</figcaption>
 </figure>
 
-<p>In code this is a list, a position, and some care at the wrap-around:</p>
+<p>Mimium has this built in. <code>delay(size, x, age)</code> keeps the last <code>size</code> samples of <code>x</code> in a circular buffer and hands back the one from <code>age</code> samples ago. So the code on this site never touches the memory cells themselves. It starts one step further up, with the two questions that matter: what goes in, and where to read.</p>
 
-<pre class="code" data-src="rust/src/delay_line.rs" data-item="pub fn write(&amp;mut self, sample: f32)"><code>/// Record one sample and move the write head forward.
-pub fn write(&amp;mut self, sample: f32) {
-    self.buffer[self.write_pos] = sample;
-    self.write_pos = (self.write_pos + 1) % self.buffer.len();
-}</code></pre>
 
-<pre class="code" data-src="rust/src/delay_line.rs" data-item="fn locate("><code>/// Split "delay samples behind the write head" into a whole-number
-/// buffer position and the fraction left over.
-fn locate(&amp;self, delay: f64) -&gt; (i64, f32) {
-    let position = self.write_pos as f64 - delay;
-    let index = position.floor();
-    (index as i64, (position - index) as f32)
-}</code></pre>
-
-<pre class="code" data-src="rust/src/delay_line.rs" data-item="pub fn read_previous("><code>/// Read `delay` samples behind the write head by taking the recorded
-/// sample just before that point, with no interpolation at all. Cheap
-/// and rough.
-pub fn read_previous(&amp;self, delay: f64) -&gt; f32 {
-    let (index, _) = self.locate(delay);
-    self.at(index)
-}</code></pre>
 
 <div class="callout beads">
 <span class="label">In Beads</span>
-<p>The recording buffer is a delay line of this kind (<a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/delay_line.h"><code>delay_line.h</code></a>). Two details differ from the Rust model. The firmware writes backwards through memory, so that "position plus delay" is always an older sample and no subtraction is needed. And it keeps a copy of the first four samples just past the end of the buffer, so that reading four neighbours in a row never has to check for the wrap-around.</p>
+<p>The recording buffer is a delay line of this kind (<a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/delay_line.h"><code>delay_line.h</code></a>). Two details are neat. The firmware writes backwards through memory, so that "position plus delay" is always an older sample and no subtraction is needed. And it keeps a copy of the first four samples just past the end of the buffer, so that reading four neighbours in a row never has to check for the wrap-around.</p>
 </div>
 
 <h2>Echo: feeding the output back in</h2>
 
 <p>Read from the delay line and you hear the sound once more, later. To get <em>repeating</em> echoes, mix what you read back into what you write. Each trip round the loop, the sound is multiplied by a number below 1, the <dfn>feedback</dfn>, so every repeat is quieter than the last.</p>
+
+<p>In code, this is what gets written on each sample. <code>self</code> is the last thing that was written, so <code>ago(self, time - 1)</code> reaches <code>time</code> samples back along the same tape:</p>
+
+<pre class="code" data-src="examples/tape.mmm" data-item="pub fn echo("><code>// What an echo writes onto the tape: the input, plus a quieter copy of what
+// was written `time` samples ago. (self is one sample old already.)
+pub fn echo(input, time, feedback){
+    input + feedback * ago(self, time - 1)
+}</code></pre>
 
 <figure class="fig">
 <svg viewBox="0 0 720 150" role="img" aria-labelledby="fb-title">
@@ -89,37 +77,27 @@ pub fn read_previous(&amp;self, delay: f64) -&gt; f32 {
 </figure>
 
 <div class="audio-grid">
-<div class="audio"><b>The test sound</b><span>A plucked arpeggio. Every other example starts from this.</span><audio controls preload="metadata" src="audio/source.wav"></audio></div>
-<div class="audio"><b>Echo</b><span>Delay 300 ms, feedback 50%.</span><audio controls preload="metadata" src="audio/echo.wav"></audio></div>
+<div class="audio"><b>The test sound</b><span>A plucked arpeggio. Every other example starts from this.</span><audio controls preload="metadata" src="audio/source.mp3"></audio></div>
+<div class="audio"><b>Echo</b><span>Delay 300 ms, feedback 50%.</span><audio controls preload="metadata" src="audio/echo.mp3"></audio></div>
 </div>
 
 <h3>Very short delays turn into pitch</h3>
 
 <p>Shorten the delay to a few milliseconds and the repeats come so fast that the ear stops hearing them as echoes. They fuse into a ringing tone whose pitch is one divided by the delay time: a 4 ms delay rings at 250 Hz. This is a <dfn>comb filter</dfn>, and it is the basis of flangers and of plucked-string synthesis.</p>
 
-<div class="audio"><b>Comb filter</b><span>The same echo, with a 4 ms delay and 90% feedback. Listen for the metallic ring at 250 Hz.</span><audio controls preload="metadata" src="audio/comb.wav"></audio></div>
+<div class="audio"><b>Comb filter</b><span>The same echo, with a 4 ms delay and 90% feedback. Listen for the metallic ring at 250 Hz.</span><audio controls preload="metadata" src="audio/comb.mp3"></audio></div>
 
-<p>The plucked test sound used all over this site is made exactly that way: a burst of noise circulating in a very short delay line, losing a little treble on each trip.</p>
+<p>The plucked test sound used all over this site is made exactly that way: a burst of noise circulating in a very short delay line, losing a little treble on each trip. The treble is lost by taking the average of each echo and the one before it, which is the <code>echo + mem(echo)</code> in the last line.</p>
 
-<pre class="code" data-src="rust/src/source.rs" data-item="fn pluck("><code>/// One plucked note.
-fn pluck(frequency: f32, seconds: f32, sample_rate: f32, rng: &amp;mut Rng) -&gt; Vec&lt;f32&gt; {
-    let period = (sample_rate / frequency) as f64;
-    let mut string = DelayLine::new(period as usize + 8);
-    let mut previous = 0.0;
-    (0..(seconds * sample_rate) as usize)
-        .map(|n| {
-            let burst = if (n as f64) &lt; period {
-                rng.bipolar()
-            } else {
-                0.0
-            };
-            let echo = string.read_linear(period);
-            let sample = burst + 0.996 * 0.5 * (echo + previous);
-            previous = echo;
-            string.write(sample);
-            sample
-        })
-        .collect()
+<pre class="code" data-src="examples/pluck.mmm" data-item="fn vibrate("><code>// A plucked string is itself a delay line: a burst of noise goes round and
+// round a short loop, losing a little treble on each trip. The pitch is one
+// trip per `period` samples. (This is the Karplus-Strong algorithm.)
+fn vibrate(burst, period, ringing){
+    let whole = ceil(period)
+    let a = delay(1200, self, whole - 1)
+    let b = delay(1200, self, whole - 2)
+    let echo = (a + (b - a) * (whole - period)) * ringing
+    burst + 0.996 * 0.5 * (echo + mem(echo))
 }</code></pre>
 
 <h2>Reading between the samples</h2>
@@ -131,36 +109,35 @@ fn pluck(frequency: f32, seconds: f32, sample_rate: f32, rng: &amp;mut Rng) -&gt
 <figcaption><b>Three estimates.</b> Black dots are what was recorded. The dashed line is the sound they came from. Move the read position between two dots and compare how close each method gets.</figcaption>
 </figure>
 
-<p>Taking the sample just before the read position is free but rough. Drawing a straight line between the two neighbours is much better. Drawing a smooth curve through four neighbours is better still, and that is what Beads does for grains. The curve it uses is called a <dfn>Hermite</dfn> interpolator.</p>
+<p>Taking the sample just before the read position is free but rough. Drawing a straight line between the two neighbours is much better. Drawing a smooth curve through four neighbours is better still, and that is what Beads does for grains. The curve it uses is called a <dfn>Hermite</dfn> interpolator. Mimium's <code>delay</code> only deals in whole samples, so <code>read</code> asks for the four neighbours and draws the curve itself:</p>
 
-<pre class="code" data-src="rust/src/delay_line.rs" data-item="pub fn read(&amp;self, delay: f64)"><code>/// Read between samples by drawing a smooth curve through four of them.
-/// This is what Beads uses for grains. `delay` should be at least 3.
-pub fn read(&amp;self, delay: f64) -&gt; f32 {
-    let (index, t) = self.locate(delay);
-    hermite(
-        self.at(index - 1),
-        self.at(index),
-        self.at(index + 1),
-        self.at(index + 2),
-        t,
-    )
+<pre class="code" data-src="examples/tape.mmm" data-item="pub fn read("><code>// Read a sound `distance` samples behind the write head, between samples,
+// by drawing a smooth curve through four of them. This is what Beads uses
+// for grains. A distance of 1 is the newest sample; ask for at least 4.
+pub fn read(sound, distance){
+    let whole = ceil(distance)
+    let before = ago(sound, wrap(whole))
+    let a = ago(sound, wrap(whole - 1))
+    let b = ago(sound, wrap(whole - 2))
+    let after = ago(sound, wrap(whole - 3))
+    hermite(before, a, b, after, whole - distance)
 }</code></pre>
 
-<pre class="code" data-src="rust/src/delay_line.rs" data-item="pub fn hermite("><code>/// Hermite interpolation: the value at fraction `t` of the way from `x0` to
-/// `x1`, on a smooth curve that also takes the neighbours on each side into
-/// account.
-pub fn hermite(xm1: f32, x0: f32, x1: f32, x2: f32, t: f32) -&gt; f32 {
-    let c = (x1 - xm1) * 0.5;
-    let v = x0 - x1;
-    let w = c + v;
-    let a = w + v + (x2 - x0) * 0.5;
-    let b_neg = w + a;
-    (((a * t) - b_neg) * t + c) * t + x0
+<pre class="code" data-src="examples/tape.mmm" data-item="pub fn hermite("><code>// Hermite interpolation: the value at fraction t of the way from x0 to x1,
+// on a smooth curve that also takes the neighbours on each side into
+// account.
+pub fn hermite(xm1, x0, x1, x2, t){
+    let c = (x1 - xm1) * 0.5
+    let v = x0 - x1
+    let w = c + v
+    let a = w + v + (x2 - x0) * 0.5
+    let b = w + a
+    ((a * t - b) * t + c) * t + x0
 }</code></pre>
 
 <div class="callout beads">
 <span class="label">In Beads</span>
-<p>Read positions are stored as whole numbers in which the lowest 10 bits are the fraction, so a position can be specified to 1/1024 of a sample without any floating-point conversion (<a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/delay_grain.h"><code>delay_grain.h</code></a>). The Rust model uses an ordinary 64-bit decimal number instead.</p>
+<p>Read positions are stored as whole numbers in which the lowest 10 bits are the fraction, so a position can be specified to 1/1024 of a sample without any floating-point conversion (<a href="https://github.com/pichenettes/eurorack/blob/f4cfa76/beads/dsp/delay_grain.h"><code>delay_grain.h</code></a>). The Mimium model uses ordinary 64-bit decimal numbers instead.</p>
 </div>
 
 <h2>A moving read head changes the pitch</h2>
@@ -203,7 +180,7 @@ pub fn hermite(xm1: f32, x0: f32, x1: f32, x2: f32, t: f32) -&gt; f32 {
 <figcaption><b>Speed is pitch.</b> Black is the write head, colour is the read head, and the arrows show how far each moves in the same time. Twelve semitones up means twice as fast; twelve down means half as fast.</figcaption>
 </figure>
 
-<div class="audio"><b>A read head that speeds up and slows down</b><span>One read head whose distance from the write head swings between 50 and 450 ms. While it closes in, the pitch rises; while it backs off, the pitch falls.</span><audio controls preload="metadata" src="audio/moving-head.wav"></audio></div>
+<div class="audio"><b>A read head that speeds up and slows down</b><span>One read head whose distance from the write head swings between 50 and 450 ms. While it closes in, the pitch rises; while it backs off, the pitch falls.</span><audio controls preload="metadata" src="audio/moving-head.mp3"></audio></div>
 
 <p>There is a catch, and it shapes a lot of Beads' design. A read head that is faster than the write head keeps closing the gap, and it cannot overtake: beyond the write head there is no sound yet. A head that is slower keeps falling behind until it reaches the oldest end of the buffer. So a head can only play at a different pitch <em>for a while</em>. A grain is precisely a read head that plays for a while and then stops. <a href="06-anatomy-of-a-grain.html">Chapter 6</a> shows how Beads plans each grain so it never runs into either end.</p>
 

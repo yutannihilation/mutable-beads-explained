@@ -44,7 +44,7 @@
 <figcaption><b>One small knob, four behaviours.</b> At 12 o'clock it does nothing in every case.</figcaption>
 </figure>
 
-<p>The Rust model implements the top row, the case with nothing patched in.</p>
+<p>The Mimium model implements the top row, the case with nothing patched in.</p>
 
 <h2>Two flavours of random</h2>
 
@@ -59,39 +59,27 @@
 
 <p><strong>Counter-clockwise</strong>, there is a second roll of the dice: how far each grain moves is <em>itself</em> random. Most grains barely move. A few go a long way. The result is a texture that mostly sits where you put it, with occasional surprises. The manual calls this distribution "peaky".</p>
 
-<pre class="code" data-src="rust/src/random.rs" data-item="pub fn attenurandomize("><code>/// Apply an attenurandomizer to a knob value.
-///
-/// `amount` is the small knob, from -1 (fully counter-clockwise) to +1
-/// (fully clockwise); 0 leaves `base` untouched.
-///
-/// * Clockwise: each grain lands anywhere, with every value equally likely.
-/// * Counter-clockwise: most grains stay near `base`, a few stray far away.
-///
-/// When `clamp` is true the parameter lives in 0..1 and `range` is 1. For
-/// PITCH, `clamp` is false and `range` is 24 semitones either way.
-pub fn attenurandomize(base: f32, amount: f32, range: f32, clamp: bool, rng: &amp;mut Rng) -&gt; f32 {
-    // How far to move from the knob position towards a random target.
-    let blend = if amount &gt; 0.0 {
-        amount
-    } else {
-        // A random amount of randomness: usually small, sometimes large.
-        (-3.0 * amount * rng.uniform()).min(1.0)
-    };
-    let offset_to_target = if clamp {
-        rng.uniform() * range - base
-    } else {
-        rng.bipolar() * range
-    };
-    let value = base + offset_to_target * blend;
-    if clamp { value.clamp(0.0, 1.0) } else { value }
+<pre class="code" data-src="examples/cloud.mmm" data-item="pub fn attenurandomize("><code>// Apply an attenurandomizer to a knob value.
+//
+// `amount` is the small knob, from -1 (fully counter-clockwise) to +1
+// (fully clockwise); 0 leaves `base` untouched. `target` is a random spot
+// in the parameter's range, and `dice` a random number in 0..1.
+//
+// Clockwise: each grain lands anywhere, with every value equally likely.
+// Counter-clockwise: most grains stay near `base`, a few stray far away.
+pub fn attenurandomize(base, amount, target, dice){
+    // How far to move from the knob position towards the random target.
+    // Counter-clockwise that is itself random: usually small, sometimes large.
+    let blend = if (amount &gt; 0) amount else min(-3 * amount * dice, 1)
+    base + (target - base) * blend
 }</code></pre>
 
 <p>For <span class="knob">PITCH</span> the rule is slightly different, because pitch has no natural "whole range" to pick a target from. Each grain is simply offset by a random amount of up to 24 semitones in either direction, scaled the same two ways.</p>
 
 <div class="audio-grid">
-<div class="audio"><b>Pitch, even spread</b><span>PITCH attenurandomizer half-way clockwise: grains land anywhere within an octave of the original, up or down.</span><audio controls preload="metadata" src="audio/spread-pitch.wav"></audio></div>
-<div class="audio"><b>Pitch, peaky spread</b><span>The same amount counter-clockwise: most grains are close to the original pitch, a few are far off.</span><audio controls preload="metadata" src="audio/spread-pitch-peaky.wav"></audio></div>
-<div class="audio"><b>Time spread</b><span>TIME attenurandomizer clockwise: each grain is taken from a different moment of the last few seconds, so the tune is shuffled. It starts with a moment of silence, because at first there is nothing that far back to play.</span><audio controls preload="metadata" src="audio/spread-time.wav"></audio></div>
+<div class="audio"><b>Pitch, even spread</b><span>PITCH attenurandomizer half-way clockwise: grains land anywhere within an octave of the original, up or down.</span><audio controls preload="metadata" src="audio/spread-pitch.mp3"></audio></div>
+<div class="audio"><b>Pitch, peaky spread</b><span>The same amount counter-clockwise: most grains are close to the original pitch, a few are far off.</span><audio controls preload="metadata" src="audio/spread-pitch-peaky.mp3"></audio></div>
+<div class="audio"><b>Time spread</b><span>TIME attenurandomizer clockwise: each grain is taken from a different moment of the last few seconds, so the tune is shuffled. It starts with a moment of silence, because at first there is nothing that far back to play.</span><audio controls preload="metadata" src="audio/spread-time.mp3"></audio></div>
 </div>
 
 <div class="callout beads">
@@ -105,11 +93,11 @@ pub fn attenurandomize(base: f32, amount: f32, range: f32, clamp: bool, rng: &am
 
 <p>The width also grows with the number of grains sounding at once. A sparse texture stays fairly central, and a dense one fills the stereo field.</p>
 
-<pre class="code" data-src="rust/src/random.rs" data-item="pub fn random_pan("><code>/// A random stereo position around the centre (0.5). `spread` of 0 keeps
-/// every grain in the middle; larger values scatter them wider.
-pub fn random_pan(spread: f32, rng: &amp;mut Rng) -&gt; f32 {
-    let side = rng.uniform() - 0.5;
-    let width = (spread * rng.uniform()).min(1.0);
+<pre class="code" data-src="examples/cloud.mmm" data-item="pub fn random_pan("><code>// A random stereo position around the centre (0.5). A spread of 0 keeps
+// every grain in the middle; larger values scatter them wider.
+pub fn random_pan(spread, dice, dice2){
+    let side = dice - 0.5
+    let width = min(spread * dice2, 1)
     0.5 + side * width
 }</code></pre>
 

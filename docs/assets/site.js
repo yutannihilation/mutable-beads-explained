@@ -21,7 +21,7 @@
     { slug: "11-odds-and-ends", title: "Odds and ends" },
     { group: "Reference" },
     { slug: "12-cheat-sheet", title: "The tricks on one page" },
-    { slug: "13-rust-code", title: "The Rust model" },
+    { slug: "13-mimium-code", title: "The Mimium model" },
     { slug: "14-references", title: "Further reading" },
   ];
 
@@ -111,16 +111,15 @@
     article.append(pager);
   }
 
-  // ---- Rust code colouring ----------------------------------------------
+  // ---- Mimium code colouring --------------------------------------------
   const KEYWORDS = new Set(
-    ("as break const continue crate else enum false fn for if impl in let loop match mod move mut " +
-      "pub ref return self Self static struct super trait true type use where while").split(" ")
+    "else float fn if let letrec macro main mod now pub samplerate self stage use".split(" ")
   );
   const escapeHtml = (text) =>
     text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const TOKEN =
-    /(\/\/[^\n]*)|("(?:\\.|[^"\\])*")|(\b\d[\d_]*(?:\.\d[\d_]*)?(?:_?(?:f32|f64|u8|u16|u32|i8|i16|i32|i64|usize))?\b)|(\b[A-Za-z_][A-Za-z0-9_]*\b)/g;
-  const colourRust = (source) => {
+    /(\/\/[^\n]*)|("(?:\\.|[^"\\])*")|(\b\d+(?:\.\d+)?\b)|(\b[A-Za-z_][A-Za-z0-9_]*\b)/g;
+  const colourMimium = (source) => {
     let html = "";
     let last = 0;
     let previousWord = "";
@@ -134,14 +133,13 @@
       else if (number) cls = "tok-n";
       else if (KEYWORDS.has(word)) cls = "tok-k";
       else if (previousWord === "fn") cls = "tok-f";
-      else if (/^[A-Z]/.test(word)) cls = "tok-t";
       if (word) previousWord = word;
       html += cls ? `<span class="${cls}">${escapeHtml(text)}</span>` : escapeHtml(text);
     }
     return html + escapeHtml(source.slice(last));
   };
   for (const code of document.querySelectorAll("pre.code code")) {
-    code.innerHTML = colourRust(code.textContent);
+    code.innerHTML = colourMimium(code.textContent);
   }
   // The file and item names above each excerpt are drawn by the style sheet;
   // repeat them where assistive technology can find them.
@@ -152,19 +150,17 @@
   }
 
   // ---- Audio examples ----------------------------------------------------
-  // The WAV files are rendered by the Rust program. If they are not there
-  // yet, say how to make them instead of showing a dead player.
+  // The sound files are rendered by tools/render_audio.py. If one cannot be
+  // loaded, say so, and how to make it, instead of showing a dead player.
   for (const audio of document.querySelectorAll(".audio audio")) {
     const title = audio.parentElement.querySelector("b");
     if (title) audio.setAttribute("aria-label", "Sound example: " + title.textContent);
     const showHint = () => {
       const hint = el("span", { class: "missing" });
       hint.append(
-        "This sound has not been rendered yet. In the ",
-        el("code", { text: "rust" }),
-        " folder, run ",
-        el("code", { text: "cargo run --release" }),
-        " and reload."
+        "This sound could not be loaded. Try reloading the page. If the file is missing, make it with ",
+        el("code", { text: "python3 tools/render_audio.py" }),
+        " in the repository's folder."
       );
       audio.replaceWith(hint);
     };

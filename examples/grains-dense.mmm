@@ -1,0 +1,15 @@
+// grains-dense.mmm -- forty grains per second: a cloud (chapter 4).
+//
+// Listen: mimium-cli examples/grains-dense.mmm
+
+use beads::*
+use pluck::*
+
+fn dsp(){
+    beads({
+        input = plucked_phrase(6),
+        density = steady(40),
+        size = seconds_long(0.15),
+        ..
+    })
+}

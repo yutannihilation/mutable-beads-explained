@@ -1,0 +1,99 @@
+// tape.mmm -- the recording buffer: a delay line (chapters 2 and 5).
+//
+// Firmware counterpart: beads/dsp/delay_line.h.
+
+use basics::*
+
+// How many samples the tape holds: 4 seconds at 48 kHz, 8 at 24 kHz.
+// To change it, change the size in `ago` as well.
+pub fn tape_len(){
+    192000
+}
+
+// The sound as it was `age` samples ago. Mimium wants the size of a delay
+// written out as a number: this is tape_len plus a little room.
+fn ago(sound, age){
+    delay(192008, sound, age)
+}
+
+// ------------------------------------------------------------- reading ----
+
+// Bring any position onto the tape: what runs off one end comes back in at
+// the other. (% keeps a minus sign, hence the second step.)
+pub fn around(position){
+    let rest = position % tape_len()
+    if (rest < 0) rest + tape_len() else rest
+}
+
+// The same for an age, which counts from 1.
+fn wrap(age){
+    around(age - 1) + 1
+}
+
+// Hermite interpolation: the value at fraction t of the way from x0 to x1,
+// on a smooth curve that also takes the neighbours on each side into
+// account.
+pub fn hermite(xm1, x0, x1, x2, t){
+    let c = (x1 - xm1) * 0.5
+    let v = x0 - x1
+    let w = c + v
+    let a = w + v + (x2 - x0) * 0.5
+    let b = w + a
+    ((a * t - b) * t + c) * t + x0
+}
+
+// Read a sound `distance` samples behind the write head, between samples,
+// by drawing a smooth curve through four of them. This is what Beads uses
+// for grains. A distance of 1 is the newest sample; ask for at least 4.
+pub fn read(sound, distance){
+    let whole = ceil(distance)
+    let before = ago(sound, wrap(whole))
+    let a = ago(sound, wrap(whole - 1))
+    let b = ago(sound, wrap(whole - 2))
+    let after = ago(sound, wrap(whole - 3))
+    hermite(before, a, b, after, whole - distance)
+}
+
+// What an echo writes onto the tape: the input, plus a quieter copy of what
+// was written `time` samples ago. (self is one sample old already.)
+pub fn echo(input, time, feedback){
+    input + feedback * ago(self, time - 1)
+}
+
+// ------------------------------------------------------------- freezing ----
+
+// What FREEZE does, step by step, so that nothing ever jumps. Pressing it
+// turns the tape into a loop over 256 samples. Another 256 samples later the
+// write head is no longer an obstacle to the grains. Releasing it undoes the
+// two in reverse order. Each change is finished before the next one begins.
+// Returns:
+//
+//   frozen    1 from a press to a release, otherwise 0
+//   looping   glides from 0 to 1 as the tape becomes a loop, and back
+//   settled   glides from 0 to 1 once the tape is a loop, and back
+//   seam      how far the place where recording stopped has moved since
+pub fn freezing(freeze){
+    let (was_frozen, was_looping, was_settled, last_seam, last_left) = self
+    let wanted = if (freeze) 1 else 0
+    let change = last_left == 0 && wanted != was_frozen
+    let frozen = if (change) wanted else was_frozen
+    let left = if (change) 511 else max(last_left - 1, 0)
+
+    let first_half = min((512 - left) / 256, 1)
+    let second_half = max((512 - left) / 256 - 1, 0)
+    let looping = if (frozen) first_half else 1 - second_half
+    let settled = if (frozen) second_half else 1 - first_half
+    let seam = if (change && frozen) 1 else last_seam + 1
+    (frozen, looping, settled, seam, left)
+}
+
+// What goes onto the tape: the input or, while the tape is looping, whatever
+// is about to fall off the far end. The tape then goes round and round, and
+// nothing new gets in.
+//
+// `looping` glides between 0 and 1, so the places where the old sound meets
+// the new have no sudden jump.
+pub fn record(input, looping){
+    let looped = ago(self, tape_len() - 1)
+    input + (looped - input) * smoothstep(looping)
+}

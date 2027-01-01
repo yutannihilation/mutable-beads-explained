@@ -1,0 +1,119 @@
+// grain.mmm -- one grain: a read head with its own volume curve
+// (chapters 6 and 7).
+//
+// Firmware counterparts: beads/dsp/grain_envelope.h, beads/dsp/grain.h,
+// beads/dsp/delay_grain.h, beads/dsp/voice_stealing_envelope.h.
+
+use basics::*
+use tape::*
+
+// Grains stay at least this many samples away from the write head, and
+// fade out as they come closer than that.
+pub fn safety_zone(){
+    256
+}
+
+// The volume curve of a grain, t samples after it started. A grain fades in
+// (attack), may hold (sustain), and fades out (release). The single SHAPE
+// knob chooses how the duration is divided among the three:
+//
+//   shape   attack   sustain   release   sounds like
+//   0       0        1         0         a hard-edged slice
+//   1/3     0        0         1         a pluck that decays
+//   2/3     1/2      0         1/2       a smooth bell
+//   1       1        0         0         a reversed swell
+//
+// Returns the volume, and 1 as long as the grain has more to play.
+pub fn envelope(t, duration, shape){
+    let sustain = max(1 - 3 * shape, 0)
+    let rise = max((shape - 1 / 3) * 1.5, 0)
+    let attack = if (rise < 0.5) { rise * rise * rise * 4 } else rise
+    let release = (1 - attack) * (1 - sustain)
+
+    // Even a "square" grain gets a very short fade at each end, so that it
+    // does not click: at least half a millisecond in, and 10 ms out.
+    let shortest_attack = samplerate / 2000 * (1 + 3 * sustain)
+    let attack_len = max(duration * attack, shortest_attack)
+    let sustain_len = max(duration * sustain, 2)
+    let release_len = max(duration * release, samplerate / 100)
+    let release_at = attack_len + sustain_len
+    let end = release_at + release_len
+
+    // 0 = straight lines, 1 = S-curves.
+    let smooth = 2 * min(attack, 1 - attack)
+    let up = clamp(t / attack_len, 0, 1)
+    let down = clamp((end - t) / release_len, 0, 1)
+    let steep = down * down * down * down
+    let fade_in = up + (smoothstep(up) - up) * smooth
+    let fade_out = steep + (smoothstep(down) - steep) * smooth
+
+    let volume =
+        if (t < attack_len) fade_in
+        else if (t < release_at) 1
+        else fade_out
+    (volume, if (t + 1 < end) 1 else 0)
+}
+
+// Climbs from 0 to 1 over `samples` once the grain is told to leave, to
+// make room for a new one. A new birth puts it back to 0.
+fn leaving(born, leave, samples){
+    let step = 1 / max(hold(samples, leave), 1)
+    if (born) 0 else if (self > 0 || leave) min(self + step, 1) else 0
+}
+
+// 1 in the middle of the tape, falling to 0 towards either end. The last 9
+// samples on each side are silent: too wide a gap for the fastest grain to
+// jump over.
+fn clear_of_ends(distance){
+    let position = around(distance)
+    let to_end = min(position, tape_len() - position)
+    smoothstep((to_end - 9) / (safety_zone() - 9))
+}
+
+// 1 once a grain has run into an end of the tape, until the next birth.
+fn stopped(born, clear){
+    if (born) 0 else if (self > 0 || clear <= 0) 1 else 0
+}
+
+// One grain. `born` is 1 for the single sample at which it starts. These
+// seven numbers are taken at that moment and kept for its whole life:
+//
+//   start      where to start reading, in samples behind the write head
+//   speed      1 = original pitch, 2 = an octave up, -1 = backwards
+//   duration   how long the grain lasts, in samples
+//   shape      the SHAPE knob, 0 to 1
+//   gain       overall volume of this grain
+//   pan        0 = hard left, 0.5 = centre, 1 = hard right
+//   fraction   how long ago it really started, as a fraction of a sample
+//
+// `frozen`, `looping`, `settled` and `seam` say what the tape is doing: see
+// `freezing` in tape.mmm.
+//
+// Returns left, right, and 1 as long as the grain has more to play.
+pub fn grain(sound, frozen, looping, settled, seam, born, leave, fade,
+             start, speed, duration, shape, gain, pan, fraction){
+    let age = since(born)
+    let t = age + hold(fraction, born)
+    let (volume, more) = envelope(t, hold(duration, born), hold(shape, born))
+
+    // The write head moves one sample per sample. A read head at speed 1
+    // keeps its distance; a faster one closes the gap.
+    let distance = hold(start, born) - (hold(speed, born) - 1) * (age + 1)
+
+    // Fade out near both ends of the tape, and stop there. While recording,
+    // they meet at the write head; on a frozen tape, where recording stopped.
+    let at_head = (1 - settled) * (1 - clear_of_ends(distance))
+    let fence = if (frozen) 1 else looping
+    let at_seam = fence * (1 - clear_of_ends(distance - seam))
+    let clear = 1 - max(at_head, at_seam)
+
+    let here = started(born) * (1 - stopped(born, clear))
+    let gone = leaving(born, leave, fade)
+    let level = volume * clear * (1 - gone) * hold(gain, born)
+    let out = read(sound, distance) * level * here
+    let playing = if (gone < 1) more * here else 0
+
+    // Pan law: roughly constant loudness as the grain moves across.
+    let side = hold(pan, born)
+    (out * (1 - side) * (1 + side), out * side * (2 - side), playing)
+}

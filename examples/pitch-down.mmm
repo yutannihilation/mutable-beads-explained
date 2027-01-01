@@ -1,0 +1,16 @@
+// pitch-down.mmm -- grains an octave down (chapter 6).
+//
+// Listen: mimium-cli examples/pitch-down.mmm
+
+use beads::*
+use pluck::*
+
+fn dsp(){
+    beads({
+        input = plucked_phrase(6),
+        density = steady(8),
+        size = seconds_long(0.2),
+        pitch = -12,
+        ..
+    })
+}

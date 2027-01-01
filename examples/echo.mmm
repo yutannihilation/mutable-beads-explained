@@ -1,0 +1,15 @@
+// echo.mmm -- a plain echo: no grains, just one read head a fixed
+// distance behind (chapter 2).
+//
+// Listen: mimium-cli examples/echo.mmm
+
+use tape::*
+use pluck::*
+
+fn dsp(){
+    let input = plucked_phrase(4)
+    let time = 0.3 * samplerate
+    let written = echo(input, time, 0.5)
+    let out = 0.7 * (input + read(written, time + 1))
+    (out, out)
+}

@@ -1,0 +1,17 @@
+// density-steady.mmm -- from one grain per second up to the note C3, evenly
+// spaced (chapter 7).
+//
+// Listen: mimium-cli examples/density-steady.mmm
+
+use beads::*
+use pluck::*
+
+fn dsp(){
+    let t = now / samplerate
+    beads({
+        input = plucked_phrase(10),
+        density = steady(1) * max(1 - t / 7, 0),
+        size = seconds_long(0.03),
+        ..
+    })
+}

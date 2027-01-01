@@ -1,0 +1,6 @@
+# Runs Mimium at 32 kHz, for the demos of the lower-quality settings.
+[audio_setting]
+input-device = ""
+output-device = ""
+buffer-size = 2048
+sample-rate = 32000

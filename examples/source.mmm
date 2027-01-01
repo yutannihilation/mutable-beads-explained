@@ -1,0 +1,10 @@
+// source.mmm -- the test sound, a plucked arpeggio (chapter 2).
+//
+// Listen: mimium-cli examples/source.mmm
+
+use pluck::*
+
+fn dsp(){
+    let x = plucked_phrase(6)
+    (x, x)
+}
